@@ -1,0 +1,97 @@
+import { Suspense } from 'react';
+import { createClient } from '@supabase/supabase-js';
+import { notFound } from 'next/navigation';
+import BusinessProfileClient, { type BusinessProfileData } from './BusinessProfileClient';
+
+interface PageProps {
+  params: Promise<{ slug: string }>;
+}
+
+function getSupabaseClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+  const supabaseKey =
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.SUPABASE_KEY;
+
+  if (!supabaseUrl || !supabaseKey) {
+    return null;
+  }
+  return createClient(supabaseUrl, supabaseKey);
+}
+
+function parsePhotoUrls(rawPhotos: unknown): string[] {
+  if (Array.isArray(rawPhotos)) {
+    return rawPhotos.filter((item): item is string => typeof item === 'string' && item.length > 0);
+  }
+  if (typeof rawPhotos === 'string' && rawPhotos.trim().length > 0) {
+    try {
+      const parsed: unknown = JSON.parse(rawPhotos);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((item): item is string => typeof item === 'string' && item.length > 0);
+      }
+    } catch {
+      return rawPhotos
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean);
+    }
+  }
+  return [];
+}
+
+async function BusinessProfileLoader({ params }: PageProps) {
+  const { slug } = await params;
+
+  if (!slug) {
+    notFound();
+  }
+
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return (
+      <main className="min-h-screen bg-stone-100 text-stone-900 flex items-center justify-center p-6">
+        <div className="max-w-md rounded-2xl border border-amber-200 bg-white p-6 shadow-sm">
+          <h1 className="text-lg font-bold text-stone-900">Konfigurasi Supabase Belum Lengkap</h1>
+          <p className="mt-2 text-sm text-stone-600">
+            Pastikan variabel lingkungan Supabase sudah terisi di{' '}
+            <code className="rounded bg-stone-100 px-1.5 py-0.5">.env.local</code>.
+          </p>
+        </div>
+      </main>
+    );
+  }
+
+  const { data, error } = await supabase
+    .from('businesses')
+    .select('*')
+    .eq('slug', slug)
+    .single();
+
+  if (error || !data) {
+    notFound();
+  }
+
+  const normalizedBusiness: BusinessProfileData = {
+    ...(data as Omit<BusinessProfileData, 'photo_urls'>),
+    photo_urls: parsePhotoUrls((data as { photo_urls?: unknown }).photo_urls),
+  };
+
+  return <BusinessProfileClient business={normalizedBusiness} />;
+}
+
+export default function BusinessProfilePage({ params }: PageProps) {
+  return (
+    <Suspense
+      fallback={
+        <main className="min-h-screen bg-stone-100 flex items-center justify-center p-6">
+          <div className="rounded-2xl border border-amber-200 bg-white px-6 py-4 text-sm font-semibold text-stone-700 shadow-xs">
+            ✨ Memuat profil usaha...
+          </div>
+        </main>
+      }
+    >
+      <BusinessProfileLoader params={params} />
+    </Suspense>
+  );
+}
