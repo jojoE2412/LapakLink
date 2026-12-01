@@ -1,15 +1,18 @@
 const { createSession } = require('../sessions');
+const { formatCommandList } = require('../commands');
 
 function registerStartHandler(bot, userSessions) {
-  bot.onText(/\/start|\/daftar/, async (msg) => {
+  bot.onText(/^\/(?:start(?:@\w+)?(?:\s+\S+)?|daftar(?:@\w+)?)\s*$/i, async (msg) => {
     const chatId = msg.chat.id;
-    userSessions[chatId] = createSession();
+    userSessions[chatId] = {
+      ...createSession(),
+      telegram_user_id: msg.from.id,
+    };
 
     await bot.sendMessage(
       chatId,
-      '👋 Selamat datang di *LapakLink Bot*!\n\nMari buat halaman profil web untuk usaha Anda.\nPilih jenis usaha Anda:',
+      `👋 Halo! Saya LapakLink Bot. Saya akan membantu membuat profil usaha Anda.\n\nPerintah yang tersedia:\n${formatCommandList()}\n\nPilih jenis usaha untuk mulai mengisi profil:`,
       {
-        parse_mode: 'Markdown',
         reply_markup: {
           inline_keyboard: [
             [{ text: '🛍️ Produk / Barang', callback_data: 'type_product' }],

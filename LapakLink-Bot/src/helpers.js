@@ -12,4 +12,9 @@ function escapeMarkdown(value = '') {
   return String(value).replace(/([_*[\]()~`>#+\-=|{}.!])/g, '\\$1');
 }
 
-module.exports = { createSlug, escapeMarkdown };
+function getBusinessUrl(slug) {
+  const baseUrl = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+  return `${baseUrl}/u/${encodeURIComponent(slug)}`;
+}
+
+module.exports = { createSlug, escapeMarkdown, getBusinessUrl };

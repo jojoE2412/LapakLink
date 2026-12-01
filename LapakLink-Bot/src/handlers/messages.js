@@ -1,11 +1,22 @@
 const { createSlug } = require('../helpers');
 const { uploadTelegramMedia } = require('../services/media');
 const { promptThemeSelection } = require('../services/business');
+const { saveEditField, showEditFields } = require('./edit');
 
 function registerMessageHandler(bot, supabase, axios, userSessions) {
   bot.on('message', async (msg) => {
     const chatId = msg.chat.id;
     const session = userSessions[chatId];
+
+    if (session?.mode === 'edit') {
+      if (session.telegram_user_id !== msg.from.id) {
+        await bot.sendMessage(chatId, 'Proses edit ini dimulai oleh pengguna lain. Minta pemiliknya untuk menyelesaikan atau membatalkannya.');
+        return;
+      }
+
+      await handleEditMessage(bot, supabase, axios, userSessions, msg, session);
+      return;
+    }
 
     if (!session || (msg.text && msg.text.startsWith('/'))) {
       return;
@@ -15,7 +26,7 @@ function registerMessageHandler(bot, supabase, axios, userSessions) {
       case 'ASK_NAME': {
         const name = (msg.text || '').trim();
         if (!name) {
-          await bot.sendMessage(chatId, '⚠️ Nama usaha tidak boleh kosong. Silakan ketik ulang:');
+          await bot.sendMessage(chatId, 'Nama usaha belum terisi. Silakan kirim nama toko, brand, atau jasa Anda.');
           return;
         }
 
@@ -25,8 +36,8 @@ function registerMessageHandler(bot, supabase, axios, userSessions) {
 
         const descPrompt =
           session.business_type === 'product'
-            ? '📝 Tuliskan *Deskripsi & Keunggulan Produk* Anda:'
-            : '📝 Tuliskan *Deskripsi & Cakupan Layanan* Anda:';
+            ? '📝 Ceritakan produk Anda dan apa yang membuatnya menarik.'
+            : '📝 Ceritakan layanan yang Anda tawarkan dan keunggulannya.';
 
         await bot.sendMessage(chatId, descPrompt, { parse_mode: 'Markdown' });
         break;
@@ -35,7 +46,7 @@ function registerMessageHandler(bot, supabase, axios, userSessions) {
       case 'ASK_DESC': {
         const description = (msg.text || '').trim();
         if (!description) {
-          await bot.sendMessage(chatId, '⚠️ Deskripsi tidak boleh kosong. Silakan tulis deskripsi:');
+          await bot.sendMessage(chatId, 'Deskripsi masih kosong. Tuliskan beberapa kalimat tentang usaha Anda, lalu kirim lagi.');
           return;
         }
 
@@ -43,8 +54,7 @@ function registerMessageHandler(bot, supabase, axios, userSessions) {
         session.step = 'ASK_ADDRESS';
         await bot.sendMessage(
           chatId,
-          '📍 Masukkan *Alamat Lengkap* toko atau area layanan Anda:\n_(Contoh: Jl. Slamet Riyadi No. 120, Surakarta)_',
-          { parse_mode: 'Markdown' }
+          '📍 Di mana lokasi toko atau area layanan Anda?\nContoh: Jl. Slamet Riyadi No. 120, Surakarta'
         );
         break;
       }
@@ -52,7 +62,7 @@ function registerMessageHandler(bot, supabase, axios, userSessions) {
       case 'ASK_ADDRESS': {
         const address = (msg.text || '').trim();
         if (!address) {
-          await bot.sendMessage(chatId, '⚠️ Alamat tidak boleh kosong. Silakan masukkan alamat:');
+          await bot.sendMessage(chatId, 'Alamat belum terisi. Silakan kirim alamat toko atau area layanan Anda.');
           return;
         }
 
@@ -60,7 +70,7 @@ function registerMessageHandler(bot, supabase, axios, userSessions) {
         session.step = 'ASK_MAPS';
         await bot.sendMessage(
           chatId,
-          '🗺️ Kirimkan *Link Google Maps* lokasi Anda (atau ketik *Lewati* jika tidak ada):',
+          '🗺️ Kirim tautan Google Maps lokasi usaha Anda. Jika tidak ada, ketik *Lewati*.',
           { parse_mode: 'Markdown' }
         );
         break;
@@ -73,17 +83,17 @@ function registerMessageHandler(bot, supabase, axios, userSessions) {
 
         const hoursPrompt =
           session.business_type === 'product'
-            ? '🕒 Masukkan *Jam Operasional Toko*:\n_(Contoh: Senin - Minggu, 09.00 - 21.00 WIB)_'
-            : '🕒 Masukkan *Jadwal Layanan / Sistem Booking*:\n_(Contoh: Senin - Sabtu, 08.00 - 16.00 WIB)_';
+            ? '🕒 Kapan toko Anda buka?\nContoh: Senin–Minggu, 09.00–21.00 WIB'
+            : '🕒 Kapan layanan Anda tersedia?\nContoh: Senin–Sabtu, 08.00–16.00 WIB';
 
-        await bot.sendMessage(chatId, hoursPrompt, { parse_mode: 'Markdown' });
+        await bot.sendMessage(chatId, hoursPrompt);
         break;
       }
 
       case 'ASK_HOURS': {
         const hours = (msg.text || '').trim();
         if (!hours) {
-          await bot.sendMessage(chatId, '⚠️ Jam operasional tidak boleh kosong. Silakan isi:');
+          await bot.sendMessage(chatId, 'Jam operasional belum terisi. Silakan kirim jadwal usaha Anda.');
           return;
         }
 
@@ -92,17 +102,17 @@ function registerMessageHandler(bot, supabase, axios, userSessions) {
 
         const pricePrompt =
           session.business_type === 'product'
-            ? '💰 Masukkan *Kisaran Harga Produk*:\n_(Contoh: Mulai Rp15.000 - Rp150.000)_'
-            : '💰 Masukkan *Kisaran Tarif Jasa*:\n_(Contoh: Mulai Rp50.000 / kunjungan)_';
+            ? '💰 Berapa kisaran harga produk Anda?\nContoh: Rp15.000–Rp150.000'
+            : '💰 Berapa kisaran tarif layanan Anda?\nContoh: Mulai Rp50.000 per kunjungan';
 
-        await bot.sendMessage(chatId, pricePrompt, { parse_mode: 'Markdown' });
+        await bot.sendMessage(chatId, pricePrompt);
         break;
       }
 
       case 'ASK_PRICE': {
         const price = (msg.text || '').trim();
         if (!price) {
-          await bot.sendMessage(chatId, '⚠️ Kisaran harga/tarif tidak boleh kosong. Silakan isi:');
+          await bot.sendMessage(chatId, 'Kisaran harga atau tarif belum terisi. Silakan kirim nilainya.');
           return;
         }
 
@@ -110,8 +120,7 @@ function registerMessageHandler(bot, supabase, axios, userSessions) {
         session.step = 'ASK_WHATSAPP';
         await bot.sendMessage(
           chatId,
-          '📱 Masukkan *Nomor WhatsApp Aktif* untuk tombol pesanan:\n_(Contoh: 6281234567890)_',
-          { parse_mode: 'Markdown' }
+          '📱 Kirim nomor WhatsApp aktif yang akan menerima pesanan.\nContoh: 6281234567890'
         );
         break;
       }
@@ -121,7 +130,7 @@ function registerMessageHandler(bot, supabase, axios, userSessions) {
         if (cleanedWa.length < 8) {
           await bot.sendMessage(
             chatId,
-            '⚠️ Nomor WhatsApp kurang valid. Masukkan nomor aktif (contoh: 6281234567890):'
+            'Nomor WhatsApp tampaknya belum valid. Kirim nomor aktif dengan minimal 8 angka, misalnya 6281234567890.'
           );
           return;
         }
@@ -130,7 +139,7 @@ function registerMessageHandler(bot, supabase, axios, userSessions) {
         session.step = 'ASK_PHOTOS';
         await bot.sendMessage(
           chatId,
-          '📸 Kirimkan *1 hingga 5 Foto Produk / Portofolio* satu per satu.\nJika sudah selesai, tekan tombol *Selesai Kirim Foto*:',
+          '📸 Kirim 1–5 foto produk atau portofolio, satu per satu. Kalau sudah selesai, tekan tombol *Selesai kirim foto*.',
           {
             parse_mode: 'Markdown',
             reply_markup: {
@@ -146,7 +155,7 @@ function registerMessageHandler(bot, supabase, axios, userSessions) {
           if (session.photo_urls.length >= 5) {
             await bot.sendMessage(
               chatId,
-              '⚠️ Batas maksimal 5 foto tercapai. Tekan *Selesai Kirim Foto* untuk lanjut.'
+              'Anda sudah mengirim 5 foto, yaitu batas maksimal. Tekan *Selesai kirim foto* untuk lanjut.'
             );
             return;
           }
@@ -165,7 +174,7 @@ function registerMessageHandler(bot, supabase, axios, userSessions) {
             session.photo_urls.push(publicUrl);
             await bot.sendMessage(
               chatId,
-              `✅ Foto ke-${session.photo_urls.length} tersimpan. Kirim foto lagi atau tekan *Selesai Kirim Foto*.`,
+              `✅ Foto ${session.photo_urls.length} berhasil disimpan. Kirim foto berikutnya atau tekan *Selesai kirim foto*.`,
               {
                 parse_mode: 'Markdown',
                 reply_markup: {
@@ -175,10 +184,13 @@ function registerMessageHandler(bot, supabase, axios, userSessions) {
             );
           } catch (error) {
             console.error('Upload foto gagal:', error);
-            await bot.sendMessage(chatId, '❌ Gagal mengunggah foto ke storage. Coba kirim ulang foto.');
+            await bot.sendMessage(
+              chatId,
+              '❌ Foto belum berhasil disimpan. Coba kirim ulang; jika tetap gagal, periksa koneksi Supabase dan bucket portfolio-images.'
+            );
           }
         } else {
-          await bot.sendMessage(chatId, '⚠️ Kirimkan file foto atau tekan tombol *Selesai Kirim Foto*.');
+          await bot.sendMessage(chatId, 'Kirim foto, atau tekan *Selesai kirim foto* jika sudah selesai.');
         }
         break;
       }
@@ -201,7 +213,7 @@ function registerMessageHandler(bot, supabase, axios, userSessions) {
             console.error('Upload video gagal:', error);
             await bot.sendMessage(
               chatId,
-              '❌ Gagal mengunggah video. Coba kirim ulang, kirim link video, atau ketik *Lewati*.'
+              '❌ Video belum berhasil disimpan. Coba kirim ulang, kirim tautannya, atau tekan *Lewati video*.'
             );
           }
         } else if (msg.text) {
@@ -211,18 +223,165 @@ function registerMessageHandler(bot, supabase, axios, userSessions) {
         } else {
           await bot.sendMessage(
             chatId,
-            '⚠️ Kirim file video, link video, ketik *Lewati*, atau tekan *Lewati Video*.'
+            'Kirim file atau tautan video. Jika tidak ada, ketik *Lewati* atau tekan *Lewati video*.'
           );
         }
         break;
       }
 
       case 'SELECT_THEME': {
-        await bot.sendMessage(chatId, '🎨 Silakan pilih salah satu tema menggunakan tombol di atas.');
+        await bot.sendMessage(chatId, 'Silakan pilih tema menggunakan salah satu tombol di atas.');
         break;
       }
     }
   });
+}
+
+async function handleEditMessage(bot, supabase, axios, userSessions, msg, session) {
+  const chatId = msg.chat.id;
+
+  if (msg.text && msg.text.startsWith('/')) {
+    return;
+  }
+
+  if (session.step === 'SELECT_BUSINESS') {
+    await bot.sendMessage(chatId, 'Pilih profil usaha dari tombol di atas untuk melanjutkan.');
+    return;
+  }
+
+  if (session.step === 'SELECT_FIELD') {
+    await bot.sendMessage(chatId, 'Pilih bagian yang ingin diubah dari tombol di atas.');
+    return;
+  }
+
+  if (session.step === 'EDIT_VALUE') {
+    if (!msg.text || !msg.text.trim()) {
+      await bot.sendMessage(chatId, 'Kirim nilai pengganti dalam bentuk teks agar profil bisa diperbarui.');
+      return;
+    }
+
+    const rawValue = msg.text.trim();
+    const field = session.edit_field;
+    let value = rawValue;
+
+    if (field === 'whatsapp_number') {
+      value = rawValue.replace(/\D/g, '');
+      if (value.length < 8) {
+        await bot.sendMessage(chatId, 'Nomor WhatsApp belum valid. Gunakan minimal 8 angka, misalnya 6281234567890.');
+        return;
+      }
+    } else if (field === 'maps_url' && rawValue.toLowerCase() === 'hapus') {
+      value = null;
+    } else if (['business_name', 'description', 'address', 'operating_hours', 'price_range'].includes(field) && !rawValue) {
+      await bot.sendMessage(chatId, 'Bagian ini tidak boleh kosong. Silakan kirim nilai baru.');
+      return;
+    }
+
+    const updated = await saveEditField(bot, supabase, userSessions, chatId, field, value);
+    if (updated) {
+      await showEditFields(bot, session, chatId, '✅ Perubahan berhasil disimpan.');
+    }
+    return;
+  }
+
+  if (session.step === 'EDIT_VIDEO') {
+    if (msg.video || (msg.document && msg.document.mime_type?.startsWith('video/'))) {
+      try {
+        const videoMedia = msg.video || msg.document;
+        const videoUrl = await uploadTelegramMedia({
+          bot,
+          axios,
+          supabase,
+          fileId: videoMedia.file_id,
+          fileName: `videos/video_${chatId}_${Date.now()}.mp4`,
+          contentType: videoMedia.mime_type || 'video/mp4',
+        });
+        const updated = await saveEditField(
+          bot,
+          supabase,
+          userSessions,
+          chatId,
+          'video_url',
+          videoUrl
+        );
+        if (updated) {
+          await showEditFields(bot, session, chatId, '✅ Video profil berhasil diperbarui.');
+        }
+      } catch (error) {
+        console.error('Gagal mengunggah video profil baru:', error);
+        await bot.sendMessage(chatId, '❌ Video gagal diunggah. Silakan coba lagi atau kirim tautan video.');
+      }
+      return;
+    }
+
+    if (msg.text) {
+      const rawValue = msg.text.trim();
+      if (!rawValue) {
+        await bot.sendMessage(
+          chatId,
+          'Kirim tautan video, atau ketik *hapus* jika video ingin dihilangkan.',
+          { parse_mode: 'Markdown' }
+        );
+        return;
+      }
+
+      const value = rawValue.toLowerCase() === 'hapus' ? null : rawValue;
+      const updated = await saveEditField(
+        bot,
+        supabase,
+        userSessions,
+        chatId,
+        'video_url',
+        value
+      );
+      if (updated) {
+        await showEditFields(
+          bot,
+          session,
+          chatId,
+          value ? '✅ Tautan video berhasil diperbarui.' : '✅ Video profil berhasil dihapus.'
+        );
+      }
+      return;
+    }
+
+    await bot.sendMessage(chatId, 'Kirim file atau tautan video. Ketik *hapus* jika ingin menghilangkan video.', {
+      parse_mode: 'Markdown',
+    });
+    return;
+  }
+
+  if (session.step === 'EDIT_PHOTOS') {
+    if (!msg.photo || msg.photo.length === 0) {
+      await bot.sendMessage(chatId, 'Kirim foto baru, atau gunakan tombol Selesai / Hapus semua foto.');
+      return;
+    }
+
+    if (session.edit_photo_urls.length >= 5) {
+      await bot.sendMessage(chatId, 'Batas galeri adalah 5 foto. Tekan Selesai untuk menyimpan galeri baru.');
+      return;
+    }
+
+    try {
+      const photo = msg.photo[msg.photo.length - 1];
+      const photoUrl = await uploadTelegramMedia({
+        bot,
+        axios,
+        supabase,
+        fileId: photo.file_id,
+        fileName: `photos/photo_${chatId}_${Date.now()}_${session.edit_photo_urls.length + 1}.jpg`,
+        contentType: 'image/jpeg',
+      });
+      session.edit_photo_urls.push(photoUrl);
+      await bot.sendMessage(
+        chatId,
+        `✅ Foto ${session.edit_photo_urls.length}/5 diterima. Kirim foto berikutnya atau tekan Selesai untuk mengganti galeri.`
+      );
+    } catch (error) {
+      console.error('Gagal mengunggah foto profil baru:', error);
+      await bot.sendMessage(chatId, '❌ Foto belum berhasil diunggah. Coba lagi; jika berulang, periksa koneksi Supabase dan bucket portfolio-images.');
+    }
+  }
 }
 
 module.exports = { registerMessageHandler };

@@ -1,12 +1,12 @@
 const { THEMES, createThemeKeyboard } = require('../themes');
-const { escapeMarkdown } = require('../helpers');
+const { getBusinessUrl } = require('../helpers');
 
 async function promptThemeSelection(bot, userSessions, chatId) {
   const session = userSessions[chatId];
   if (!session) {
     await bot.sendMessage(
       chatId,
-      '⚠️ Sesi pembuatan profil tidak ditemukan. Silakan ketik /daftar untuk memulai lagi.'
+      'Sesi pembuatan profil sudah berakhir. Ketik /daftar untuk memulai lagi.'
     );
     return;
   }
@@ -18,7 +18,7 @@ async function promptThemeSelection(bot, userSessions, chatId) {
 
   await bot.sendMessage(
     chatId,
-    `🎨 Data profil hampir selesai. Pilih tema untuk halaman usaha Anda:\n\n${themeList}`,
+    `Hampir selesai! Pilih tampilan untuk halaman usaha Anda:\n\n${themeList}`,
     { reply_markup: createThemeKeyboard() }
   );
 }
@@ -28,14 +28,14 @@ async function saveBusinessToDatabase(bot, supabase, userSessions, chatId) {
   if (!session || !session.business_name || !session.slug || !session.theme) {
     await bot.sendMessage(
       chatId,
-      '⚠️ Data usaha atau pilihan tema belum lengkap. Silakan ketik /daftar untuk mengulang dari awal.'
+      'Data profil belum lengkap, jadi belum bisa disimpan. Ketik /daftar untuk mengisi kembali.'
     );
     return;
   }
 
   try {
     const payload = {
-      telegram_user_id: chatId,
+      telegram_user_id: session.telegram_user_id || chatId,
       slug: session.slug,
       business_type: session.business_type,
       business_name: session.business_name,
@@ -55,20 +55,21 @@ async function saveBusinessToDatabase(bot, supabase, userSessions, chatId) {
       throw error;
     }
 
-    const baseUrl = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
-    const fullUrl = `${baseUrl}/u/${session.slug}`;
-    const selectedTheme = THEMES.find((theme) => theme.key === session.theme);
+    const fullUrl = getBusinessUrl(session.slug);
 
     await bot.sendMessage(
       chatId,
-      `🎉 *Profil Berhasil Dibuat!*\n\nNama Usaha: *${escapeMarkdown(session.business_name)}*\nTema: *${escapeMarkdown(selectedTheme.label)}*\nLink Halaman:\n${fullUrl}\n\nKetik /daftar untuk membuat profil usaha lain.`,
-      { parse_mode: 'Markdown' }
+      `🎉 Profil usaha berhasil dibuat!\n\nNama: ${session.business_name}\nLink profil:\n${fullUrl}\n\nKetik /profil untuk melihat semua profil Anda, atau /edit untuk mengubah profil.`
     );
 
     delete userSessions[chatId];
   } catch (error) {
     console.error('Simpan ke database gagal:', error);
-    await bot.sendMessage(chatId, '❌ Terjadi kesalahan saat menyimpan data ke database. Coba ketik /daftar ulang.');
+    const message =
+      error.code === '42501'
+        ? 'Bot belum memiliki izin untuk menyimpan profil. Jalankan sql/grant_businesses_bot_permissions.sql di Supabase SQL Editor.'
+        : 'Profil belum berhasil disimpan. Periksa koneksi Supabase, lalu pilih tema lagi untuk mencoba kembali.';
+    await bot.sendMessage(chatId, `❌ ${message}`);
   }
 }
 

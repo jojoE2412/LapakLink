@@ -1,0 +1,49 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { registerProfileListHandler } = require('../src/handlers/profiles');
+
+test('/profil lists profile names and links for the Telegram user', async () => {
+  const telegramUserId = 12345;
+  const calls = [];
+  const query = {
+    select(columns) {
+      calls.push(['select', columns]);
+      return this;
+    },
+    eq(column, value) {
+      calls.push(['eq', column, value]);
+      return this;
+    },
+    order: async () => ({
+      data: [{ id: 'one', business_name: 'Warung Senja', slug: 'warung-senja' }],
+      error: null,
+    }),
+  };
+  const supabase = { from: () => query };
+  const replies = [];
+  let commandHandler;
+  const bot = {
+    onText(pattern, handler) {
+      if (pattern.test('/profil')) {
+        commandHandler = handler;
+      }
+    },
+    sendMessage: async (...args) => {
+      replies.push(args);
+    },
+  };
+
+  registerProfileListHandler(bot, supabase);
+  await commandHandler({
+    chat: { id: telegramUserId },
+    from: { id: telegramUserId },
+    text: '/profil',
+  });
+
+  assert.deepEqual(calls, [
+    ['select', 'id, slug, business_name, business_type'],
+    ['eq', 'telegram_user_id', telegramUserId],
+  ]);
+  assert.match(replies[0][1], /Warung Senja/);
+  assert.match(replies[0][1], /http:\/\/localhost:3000\/u\/warung-senja/);
+});

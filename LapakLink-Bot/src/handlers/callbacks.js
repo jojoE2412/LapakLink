@@ -1,6 +1,13 @@
 const { createSession } = require('../sessions');
-const { parseThemeCallback } = require('../themes');
+const { createThemeKeyboard, parseThemeCallback } = require('../themes');
 const { promptThemeSelection, saveBusinessToDatabase } = require('../services/business');
+const { getBusinessUrl } = require('../helpers');
+const {
+  getOwnedBusiness,
+  updateOwnedBusiness,
+  EDITABLE_FIELDS,
+} = require('../services/business-edit');
+const { showEditFields } = require('./edit');
 
 function registerCallbackHandler(bot, supabase, userSessions) {
   bot.on('callback_query', async (query) => {
@@ -16,36 +23,199 @@ function registerCallbackHandler(bot, supabase, userSessions) {
     if (!userSessions[chatId] && !data.startsWith('type_')) {
       await bot.sendMessage(
         chatId,
-        '⚠️ Sesi sebelumnya sudah berakhir karena bot diperbarui. Silakan ketik /daftar untuk memulai dari awal.'
+        'Sesi sebelumnya sudah berakhir karena bot dimulai ulang. Ketik /daftar untuk memulai lagi.'
       );
       return;
     }
 
-    if (!userSessions[chatId]) {
-      userSessions[chatId] = createSession();
+    if (!userSessions[chatId] && data.startsWith('type_')) {
+      userSessions[chatId] = {
+        ...createSession(),
+        telegram_user_id: query.from.id,
+      };
     }
 
     const session = userSessions[chatId];
+    if (session?.mode === 'edit' && session.telegram_user_id !== query.from.id) {
+      await bot.sendMessage(chatId, 'Proses edit ini dimulai oleh pengguna lain. Minta pemiliknya untuk menyelesaikan atau membatalkannya.');
+      return;
+    }
+
+    if (data.startsWith('edit_business:')) {
+      if (session?.mode !== 'edit' || session.step !== 'SELECT_BUSINESS') {
+        await bot.sendMessage(chatId, 'Sesi edit sudah tidak aktif. Ketik /edit untuk memulai lagi.');
+        return;
+      }
+
+      const businessId = data.slice('edit_business:'.length);
+      try {
+        const business = await getOwnedBusiness(supabase, query.from.id, businessId);
+        if (!business) {
+          await bot.sendMessage(chatId, 'Profil tidak ditemukan atau bukan milik akun Anda. Ketik /edit untuk memilih profil lagi.');
+          return;
+        }
+
+        userSessions[chatId] = {
+          ...session,
+          ...business,
+          mode: 'edit',
+          step: 'SELECT_FIELD',
+          telegram_user_id: query.from.id,
+          business_id: business.id,
+          edit_photo_urls: [],
+        };
+        await showEditFields(bot, userSessions[chatId], chatId);
+      } catch (error) {
+        console.error('Gagal memilih profil untuk diedit:', error);
+        const message =
+          error.code === '42501'
+            ? 'Bot belum memiliki izin untuk membaca profil. Jalankan sql/grant_businesses_bot_permissions.sql di Supabase SQL Editor.'
+            : 'Profil belum bisa dibuka. Periksa koneksi Supabase, lalu coba /edit lagi.';
+        await bot.sendMessage(chatId, `❌ ${message}`);
+      }
+      return;
+    }
+
+    if (data.startsWith('edit_field:')) {
+      if (session?.mode !== 'edit' || session.step !== 'SELECT_FIELD') {
+        await bot.sendMessage(chatId, 'Sesi edit sudah tidak aktif. Ketik /edit untuk memulai lagi.');
+        return;
+      }
+
+      const fieldKey = data.slice('edit_field:'.length);
+      const field = EDITABLE_FIELDS.find((item) => item.key === fieldKey);
+      if (!field) {
+        await bot.sendMessage(chatId, 'Pilihan bagian profil tidak dikenali. Kembali ke menu /edit dan pilih lagi.');
+        return;
+      }
+
+      session.edit_field = field.key;
+      if (field.kind === 'theme') {
+        session.step = 'EDIT_THEME';
+        await bot.sendMessage(chatId, '🎨 Pilih tema baru untuk profil Anda:', {
+          reply_markup: createThemeKeyboard(),
+        });
+      } else if (field.kind === 'photos') {
+        session.step = 'EDIT_PHOTOS';
+        session.edit_photo_urls = [];
+        await bot.sendMessage(
+          chatId,
+          '📸 Kirim 1–5 foto baru. Foto ini akan menggantikan seluruh galeri setelah Anda menekan Selesai. Ketik /batal jika ingin membatalkan.',
+          {
+            reply_markup: {
+              inline_keyboard: [
+                [{ text: 'Selesai', callback_data: 'edit_photos_done' }],
+                [{ text: 'Hapus semua foto', callback_data: 'edit_photos_clear' }],
+              ],
+            },
+          }
+        );
+      } else if (field.kind === 'video') {
+        session.step = 'EDIT_VIDEO';
+        await bot.sendMessage(
+          chatId,
+          '🎥 Kirim video atau tautan video yang baru. Untuk menghapus video, ketik *hapus*. Ketik /batal jika ingin membatalkan.',
+          { parse_mode: 'Markdown' }
+        );
+      } else {
+        session.step = 'EDIT_VALUE';
+        const clearHint = field.key === 'maps_url' ? '\nKetik *hapus* untuk mengosongkan tautan.' : '';
+        await bot.sendMessage(
+          chatId,
+          `Silakan kirim nilai baru untuk *${field.label}*.${clearHint}\nKetik /batal jika ingin membatalkan.`,
+          { parse_mode: 'Markdown' }
+        );
+      }
+      return;
+    }
+
+    if (data === 'edit_photos_done' || data === 'edit_photos_clear') {
+      if (session?.mode !== 'edit' || session.step !== 'EDIT_PHOTOS') {
+        await bot.sendMessage(chatId, 'Sesi edit foto sudah tidak aktif. Ketik /edit untuk memulai lagi.');
+        return;
+      }
+
+      if (data === 'edit_photos_done' && session.edit_photo_urls.length === 0) {
+        await bot.sendMessage(chatId, 'Kirim setidaknya satu foto baru, atau pilih Hapus semua foto.');
+        return;
+      }
+
+      const photoUrls = data === 'edit_photos_clear' ? [] : session.edit_photo_urls;
+      try {
+        const updated = await updateOwnedBusiness(
+          supabase,
+          query.from.id,
+          session.business_id,
+          'photo_urls',
+          photoUrls
+        );
+
+        if (!updated) {
+          delete userSessions[chatId];
+          await bot.sendMessage(chatId, 'Profil tidak ditemukan atau bukan milik akun Anda. Ketik /edit untuk memilih profil lagi.');
+          return;
+        }
+
+        session.edit_photo_urls = [];
+        session.photo_urls = photoUrls;
+        const notice = data === 'edit_photos_clear'
+          ? '✅ Semua foto profil berhasil dihapus.'
+          : `✅ Galeri berhasil diperbarui dengan ${photoUrls.length} foto.`;
+        await showEditFields(bot, session, chatId, notice);
+      } catch (error) {
+        console.error('Gagal memperbarui galeri foto:', error);
+        const message =
+          error.code === '42501'
+            ? 'Bot belum memiliki izin untuk memperbarui profil. Jalankan sql/grant_businesses_bot_permissions.sql di Supabase SQL Editor.'
+            : 'Foto belum tersimpan. Periksa koneksi dan izin bucket portfolio-images, lalu coba lagi.';
+        await bot.sendMessage(chatId, `❌ ${message}`);
+      }
+      return;
+    }
+
+    if (data === 'edit_finish') {
+      if (session?.mode !== 'edit') {
+        await bot.sendMessage(chatId, 'Sesi edit sudah tidak aktif. Ketik /edit untuk memulai lagi.');
+        return;
+      }
+
+      delete userSessions[chatId];
+      await bot.sendMessage(
+        chatId,
+        `✅ Selesai, perubahan profil sudah disimpan.\n\nLink profil:\n${getBusinessUrl(session.slug)}\n\nUntuk melihat profil lain, ketik /profil.`
+      );
+      return;
+    }
 
     if (data.startsWith('type_')) {
+      if (session?.mode === 'edit') {
+        await bot.sendMessage(chatId, 'Selesaikan proses edit terlebih dahulu, atau ketik /batal untuk membatalkannya.');
+        return;
+      }
+
       const businessType = data.split('_')[1];
       session.business_type = businessType;
       session.step = 'ASK_NAME';
 
       const promptText =
         businessType === 'product'
-          ? '🛍️ Apa *Nama Toko / Brand* Anda?\n_(Contoh: Kopi Senja Official)_'
-          : '🛠️ Apa *Nama Jasa / Studio* Anda?\n_(Contoh: Solusi Service AC)_';
+          ? '🛍️ Baik, kita mulai dari nama toko atau brand Anda.\nContoh: Kopi Senja Official'
+          : '🛠️ Baik, kita mulai dari nama jasa atau studio Anda.\nContoh: Solusi Service AC';
 
       await bot.sendMessage(chatId, promptText, { parse_mode: 'Markdown' });
       return;
     }
 
     if (data === 'done_photos') {
+      if (session?.mode === 'edit' || session?.step !== 'ASK_PHOTOS') {
+        await bot.sendMessage(chatId, 'Sesi pengiriman foto sudah berakhir. Ketik /daftar untuk memulai profil baru.');
+        return;
+      }
+
       session.step = 'ASK_VIDEO';
       await bot.sendMessage(
         chatId,
-        '🎥 Kirimkan *1 Video Pendek Promosi* (atau link video), atau tekan *Lewati Video*.',
+        '🎥 Kirim video promosi singkat atau tautan video. Jika belum ada, tekan *Lewati video*.',
         {
           parse_mode: 'Markdown',
           reply_markup: {
@@ -57,6 +227,11 @@ function registerCallbackHandler(bot, supabase, userSessions) {
     }
 
     if (data === 'skip_video') {
+      if (session?.mode === 'edit' || session?.step !== 'ASK_VIDEO') {
+        await bot.sendMessage(chatId, 'Sesi pengiriman video sudah berakhir. Ketik /daftar untuk memulai profil baru.');
+        return;
+      }
+
       session.video_url = null;
       await promptThemeSelection(bot, userSessions, chatId);
       return;
@@ -64,8 +239,41 @@ function registerCallbackHandler(bot, supabase, userSessions) {
 
     const selectedTheme = parseThemeCallback(data);
     if (selectedTheme) {
+      if (session?.mode === 'edit') {
+        if (session.step !== 'EDIT_THEME') {
+          await bot.sendMessage(chatId, 'Bot belum meminta pilihan tema. Kembali ke proses profil atau mulai lagi dengan /daftar.');
+          return;
+        }
+
+        try {
+          const updated = await updateOwnedBusiness(
+            supabase,
+            query.from.id,
+            session.business_id,
+            'theme',
+            selectedTheme
+          );
+          if (!updated) {
+            delete userSessions[chatId];
+            await bot.sendMessage(chatId, 'Profil tidak ditemukan atau bukan milik akun Anda. Ketik /edit untuk memilih profil lagi.');
+            return;
+          }
+
+          session.theme = selectedTheme;
+          await showEditFields(bot, session, chatId, '✅ Tema profil berhasil diperbarui.');
+        } catch (error) {
+          console.error('Gagal memperbarui tema:', error);
+          const message =
+            error.code === '42501'
+              ? 'Bot belum memiliki izin untuk memperbarui profil. Jalankan sql/grant_businesses_bot_permissions.sql di Supabase SQL Editor.'
+              : 'Tema belum tersimpan. Periksa koneksi Supabase, lalu coba lagi.';
+          await bot.sendMessage(chatId, `❌ ${message}`);
+        }
+        return;
+      }
+
       if (session.step !== 'SELECT_THEME') {
-        await bot.sendMessage(chatId, '⚠️ Silakan selesaikan data profil sebelum memilih tema.');
+        await bot.sendMessage(chatId, 'Selesaikan data profil terlebih dahulu, lalu pilih tema dari tombol yang tersedia.');
         return;
       }
 
