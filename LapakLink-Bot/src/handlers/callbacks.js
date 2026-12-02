@@ -23,7 +23,7 @@ function registerCallbackHandler(bot, supabase, userSessions) {
     if (!userSessions[chatId] && !data.startsWith('type_')) {
       await bot.sendMessage(
         chatId,
-        'Sesi sebelumnya sudah berakhir karena bot dimulai ulang. Ketik /daftar untuk memulai lagi.'
+        'Sesi sebelumnya sudah berakhir karena bot dimulai ulang. Ketik /BuatWeb untuk memulai lagi.'
       );
       return;
     }
@@ -208,7 +208,7 @@ function registerCallbackHandler(bot, supabase, userSessions) {
 
     if (data === 'done_photos') {
       if (session?.mode === 'edit' || session?.step !== 'ASK_PHOTOS') {
-        await bot.sendMessage(chatId, 'Sesi pengiriman foto sudah berakhir. Ketik /daftar untuk memulai profil baru.');
+        await bot.sendMessage(chatId, 'Sesi pengiriman foto sudah berakhir. Ketik /BuatWeb untuk memulai profil baru.');
         return;
       }
 
@@ -228,7 +228,7 @@ function registerCallbackHandler(bot, supabase, userSessions) {
 
     if (data === 'skip_video') {
       if (session?.mode === 'edit' || session?.step !== 'ASK_VIDEO') {
-        await bot.sendMessage(chatId, 'Sesi pengiriman video sudah berakhir. Ketik /daftar untuk memulai profil baru.');
+        await bot.sendMessage(chatId, 'Sesi pengiriman video sudah berakhir. Ketik /BuatWeb untuk memulai profil baru.');
         return;
       }
 
@@ -241,7 +241,7 @@ function registerCallbackHandler(bot, supabase, userSessions) {
     if (selectedTheme) {
       if (session?.mode === 'edit') {
         if (session.step !== 'EDIT_THEME') {
-          await bot.sendMessage(chatId, 'Bot belum meminta pilihan tema. Kembali ke proses profil atau mulai lagi dengan /daftar.');
+          await bot.sendMessage(chatId, 'Bot belum meminta pilihan tema. Kembali ke proses profil atau mulai lagi dengan /BuatWeb.');
           return;
         }
 

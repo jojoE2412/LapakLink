@@ -2,7 +2,7 @@ const { createSession } = require('../sessions');
 const { formatCommandList } = require('../commands');
 
 function registerStartHandler(bot, userSessions) {
-  bot.onText(/^\/(?:start(?:@\w+)?(?:\s+\S+)?|daftar(?:@\w+)?)\s*$/i, async (msg) => {
+  bot.onText(/^\/(?:start(?:@\w+)?(?:\s+\S+)?|buatweb(?:@\w+)?)\s*$/i, async (msg) => {
     const chatId = msg.chat.id;
     userSessions[chatId] = {
       ...createSession(),

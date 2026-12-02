@@ -7,6 +7,10 @@ interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
+type BusinessProfileWithPhotos = Omit<BusinessProfileData, 'photo_urls'> & {
+  photo_urls: string[];
+};
+
 function getSupabaseClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
   const supabaseKey =
@@ -72,7 +76,7 @@ async function BusinessProfileLoader({ params }: PageProps) {
     notFound();
   }
 
-  const normalizedBusiness: BusinessProfileData = {
+  const normalizedBusiness: BusinessProfileWithPhotos = {
     ...(data as Omit<BusinessProfileData, 'photo_urls'>),
     photo_urls: parsePhotoUrls((data as { photo_urls?: unknown }).photo_urls),
   };

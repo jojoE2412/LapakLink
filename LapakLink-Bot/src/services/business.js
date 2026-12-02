@@ -6,7 +6,7 @@ async function promptThemeSelection(bot, userSessions, chatId) {
   if (!session) {
     await bot.sendMessage(
       chatId,
-      'Sesi pembuatan profil sudah berakhir. Ketik /daftar untuk memulai lagi.'
+      'Sesi pembuatan profil sudah berakhir. Ketik /BuatWeb untuk memulai lagi.'
     );
     return;
   }
@@ -28,7 +28,7 @@ async function saveBusinessToDatabase(bot, supabase, userSessions, chatId) {
   if (!session || !session.business_name || !session.slug || !session.theme) {
     await bot.sendMessage(
       chatId,
-      'Data profil belum lengkap, jadi belum bisa disimpan. Ketik /daftar untuk mengisi kembali.'
+      'Data profil belum lengkap, jadi belum bisa disimpan. Ketik /BuatWeb untuk mengisi kembali.'
     );
     return;
   }

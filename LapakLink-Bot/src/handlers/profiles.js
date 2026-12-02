@@ -10,7 +10,7 @@ function registerProfileListHandler(bot, supabase) {
       if (businesses.length === 0) {
         await bot.sendMessage(
           chatId,
-          'Belum ada profil usaha yang tersimpan untuk akun Anda. Ketik /daftar untuk membuat profil pertama.'
+          'Belum ada profil usaha yang tersimpan untuk akun Anda. Ketik /BuatWeb untuk membuat profil pertama.'
         );
         return;
       }

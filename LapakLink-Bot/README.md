@@ -44,8 +44,9 @@ alamat, link Google Maps, jam operasional, kisaran harga/tarif, nomor WhatsApp,
 galeri foto, video, atau tema. Perubahan disimpan saat dikirim. Ketik `/batal`
 untuk membatalkan proses yang sedang berjalan.
 
-Perintah bot: `/start` atau `/daftar` untuk mulai, `/profil` untuk melihat semua
-profil milik akun Telegram Anda, `/edit` untuk mengubah profil, `/batal` untuk
+Perintah bot: `/start` atau `/buatweb` untuk mulai, `/profil` untuk melihat semua
+profil milik akun Telegram Anda, `/edit` untuk mengubah profil, `/hapusprofile`
+untuk menghapus profil setelah konfirmasi, `/batal` untuk
 membatalkan proses, dan `/help` untuk melihat panduan. Bot menampilkan daftar
 perintah saat mulai, saat menerima perintah yang tidak dikenal, atau saat
 menerima pesan biasa ketika tidak ada proses yang sedang berjalan.

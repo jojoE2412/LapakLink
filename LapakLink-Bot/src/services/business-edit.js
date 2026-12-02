@@ -71,8 +71,25 @@ async function updateOwnedBusiness(supabase, telegramUserId, businessId, field, 
   return Boolean(data);
 }
 
+async function deleteOwnedBusiness(supabase, telegramUserId, businessId) {
+  const { data, error } = await supabase
+    .from('businesses')
+    .delete()
+    .eq('id', businessId)
+    .eq('telegram_user_id', telegramUserId)
+    .select('id')
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+
+  return Boolean(data);
+}
+
 module.exports = {
   EDITABLE_FIELDS,
+  deleteOwnedBusiness,
   getOwnedBusiness,
   listOwnedBusinesses,
   updateOwnedBusiness,

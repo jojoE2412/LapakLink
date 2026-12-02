@@ -8,7 +8,9 @@ const { registerCallbackHandler } = require('./src/handlers/callbacks');
 const { registerMessageHandler } = require('./src/handlers/messages');
 const { registerEditHandler } = require('./src/handlers/edit');
 const { registerProfileListHandler } = require('./src/handlers/profiles');
+const { registerDeleteProfileHandler } = require('./src/handlers/delete-profile');
 const { isServiceRoleKey } = require('./src/services/supabase-key');
+const { createRetryFetch } = require('./src/services/retry-fetch');
 const { COMMANDS, registerCommandHandler } = require('./src/commands');
 
 const supabaseUrl = process.env.SUPABASE_URL;
@@ -29,7 +31,9 @@ if (!isServiceRoleKey(supabaseServiceRoleKey)) {
   process.exit(1);
 }
 
-const supabase = createClient(supabaseUrl, supabaseServiceRoleKey);
+const supabase = createClient(supabaseUrl, supabaseServiceRoleKey, {
+  global: { fetch: createRetryFetch() },
+});
 const bot = new TelegramBot(botToken, {
   polling: {
     autoStart: false,
@@ -44,6 +48,7 @@ bot.on('polling_error', (error) => {
 registerStartHandler(bot, userSessions);
 registerEditHandler(bot, supabase, userSessions);
 registerProfileListHandler(bot, supabase);
+registerDeleteProfileHandler(bot, supabase, userSessions);
 registerCommandHandler(bot, userSessions);
 registerCallbackHandler(bot, supabase, userSessions);
 registerMessageHandler(bot, supabase, axios, userSessions);

@@ -1,4 +1,4 @@
-GRANT SELECT, INSERT, UPDATE ON TABLE public.businesses TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.businesses TO service_role;
 
 DO $$
 DECLARE

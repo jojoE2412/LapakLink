@@ -93,7 +93,7 @@ function registerEditHandler(bot, supabase, sessions) {
       if (businesses.length === 0) {
         await bot.sendMessage(
           chatId,
-          'Saya belum menemukan profil usaha untuk akun Anda. Ketik /daftar untuk membuat profil terlebih dahulu.'
+          'Saya belum menemukan profil usaha untuk akun Anda. Ketik /BuatWeb untuk membuat profil terlebih dahulu.'
         );
         return;
       }
@@ -132,7 +132,7 @@ function registerEditHandler(bot, supabase, sessions) {
     }
 
     delete sessions[chatId];
-    await bot.sendMessage(chatId, 'Proses dibatalkan. Ketik /daftar untuk membuat profil atau /edit untuk mengubah profil.');
+    await bot.sendMessage(chatId, 'Proses dibatalkan. Ketik /BuatWeb untuk membuat profil atau /edit untuk mengubah profil.');
   });
 }
 

@@ -1,8 +1,9 @@
 const COMMANDS = [
   { command: 'start', description: 'Mulai dan lihat menu bantuan' },
-  { command: 'daftar', description: 'Buat profil usaha baru' },
+  { command: 'buatweb', description: 'Buat profil usaha baru' },
   { command: 'profil', description: 'Lihat profil usaha milik Anda' },
   { command: 'edit', description: 'Ubah profil usaha' },
+  { command: 'hapusprofile', description: 'Hapus profil usaha' },
   { command: 'batal', description: 'Batalkan proses yang berjalan' },
   { command: 'help', description: 'Lihat daftar perintah' },
 ];

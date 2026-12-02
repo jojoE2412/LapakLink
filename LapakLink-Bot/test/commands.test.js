@@ -47,6 +47,6 @@ test('plain text while idle receives the command list, but text during a process
   await messageHandler({ chat: { id: 2 }, text: 'Toko saya' });
 
   assert.equal(replies.length, 1);
-  assert.match(replies[0][1], /\/daftar/);
+  assert.match(replies[0][1], /\/buatweb/);
   assert.match(replies[0][1], /\/profil/);
 });
