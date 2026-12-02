@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { resolveTheme, THEMES } from './themes';
+import { getProfileUrl } from '@/lib/url';
 
 export interface BusinessProfileData {
   id: string | number;
@@ -61,7 +62,10 @@ export default function BusinessProfileClient({ business }: { business: Business
   );
   const waLink = waNumber ? `https://wa.me/${waNumber}?text=${waMessage}` : null;
   const youtubeEmbed = business.video_url ? getYouTubeEmbedUrl(business.video_url) : null;
-  const shareUrl = typeof window !== 'undefined' ? window.location.href : `/u/${business.slug}`;
+  const shareUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/u/${business.slug}`
+      : getProfileUrl(business.slug);
 
   const handleCopy = async (text: string, field: 'link' | 'wa') => {
     try {

@@ -12,9 +12,36 @@ function escapeMarkdown(value = '') {
   return String(value).replace(/([_*[\]()~`>#+\-=|{}.!])/g, '\\$1');
 }
 
-function getBusinessUrl(slug) {
-  const baseUrl = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
-  return `${baseUrl}/u/${encodeURIComponent(slug)}`;
+function getBaseUrl(req) {
+  const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.BASE_URL;
+  if (configuredUrl) {
+    return configuredUrl.replace(/\/+$/, '');
+  }
+
+  if (req) {
+    const getHeader = (name) => {
+      if (typeof req.headers?.get === 'function') return req.headers.get(name);
+      return req.headers?.[name] || req.headers?.[name.toLowerCase()];
+    };
+    const host = getHeader('x-forwarded-host') || getHeader('host');
+    const proto = getHeader('x-forwarded-proto') || 'https';
+    if (host) return `${proto}://${host}`.replace(/\/+$/, '');
+  }
+
+  if (process.env.VERCEL_URL) {
+    return `https://${process.env.VERCEL_URL}`.replace(/\/+$/, '');
+  }
+
+  return 'http://localhost:3000';
 }
 
-module.exports = { createSlug, escapeMarkdown, getBusinessUrl };
+function getProfileUrl(slug, req) {
+  const cleanSlug = String(slug || '').replace(/^\/+/, '');
+  return `${getBaseUrl(req)}/u/${encodeURIComponent(cleanSlug)}`;
+}
+
+function getBusinessUrl(slug, req) {
+  return getProfileUrl(slug, req);
+}
+
+module.exports = { createSlug, escapeMarkdown, getBaseUrl, getProfileUrl, getBusinessUrl };
