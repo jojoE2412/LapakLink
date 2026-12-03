@@ -13,6 +13,7 @@ const nextConfig: NextConfig = {
     resolveAlias: {
       "node-telegram-bot-api": "./node_modules/node-telegram-bot-api",
       axios: "./node_modules/axios",
+      qrcode: "./node_modules/qrcode",
       "@supabase/supabase-js": "./node_modules/@supabase/supabase-js",
     },
     rules: {
