@@ -1,5 +1,9 @@
 const { createSlug } = require('../helpers');
-const { uploadTelegramMedia } = require('../services/media');
+const {
+  getMediaUploadFailureMessage,
+  logMediaUploadFailure,
+  uploadTelegramMedia,
+} = require('../services/media');
 const { promptThemeSelection } = require('../services/business');
 const { saveEditField, showEditFields } = require('./edit');
 
@@ -183,10 +187,10 @@ function registerMessageHandler(bot, supabase, axios, userSessions) {
               }
             );
           } catch (error) {
-            console.error('Upload foto gagal:', error);
+            logMediaUploadFailure('Upload foto gagal:', error);
             await bot.sendMessage(
               chatId,
-              '❌ Foto belum berhasil disimpan. Coba kirim ulang; jika tetap gagal, periksa koneksi Supabase dan bucket portfolio-images.'
+              getMediaUploadFailureMessage(error)
             );
           }
         } else {
@@ -210,7 +214,7 @@ function registerMessageHandler(bot, supabase, axios, userSessions) {
 
             await promptThemeSelection(bot, userSessions, chatId);
           } catch (error) {
-            console.error('Upload video gagal:', error);
+            logMediaUploadFailure('Upload video gagal:', error);
             await bot.sendMessage(
               chatId,
               '❌ Video belum berhasil disimpan. Coba kirim ulang, kirim tautannya, atau tekan *Lewati video*.'
@@ -308,7 +312,7 @@ async function handleEditMessage(bot, supabase, axios, userSessions, msg, sessio
           await showEditFields(bot, session, chatId, '✅ Video profil berhasil diperbarui.');
         }
       } catch (error) {
-        console.error('Gagal mengunggah video profil baru:', error);
+        logMediaUploadFailure('Gagal mengunggah video profil baru:', error);
         await bot.sendMessage(chatId, '❌ Video gagal diunggah. Silakan coba lagi atau kirim tautan video.');
       }
       return;
@@ -378,8 +382,8 @@ async function handleEditMessage(bot, supabase, axios, userSessions, msg, sessio
         `✅ Foto ${session.edit_photo_urls.length}/5 diterima. Kirim foto berikutnya atau tekan Selesai untuk mengganti galeri.`
       );
     } catch (error) {
-      console.error('Gagal mengunggah foto profil baru:', error);
-      await bot.sendMessage(chatId, '❌ Foto belum berhasil diunggah. Coba lagi; jika berulang, periksa koneksi Supabase dan bucket portfolio-images.');
+      logMediaUploadFailure('Gagal mengunggah foto profil baru:', error);
+      await bot.sendMessage(chatId, getMediaUploadFailureMessage(error));
     }
   }
 }
