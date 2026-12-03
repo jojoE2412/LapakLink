@@ -1,6 +1,6 @@
 const { THEMES, createThemeKeyboard } = require('../themes');
 const { getBusinessUrl } = require('../helpers');
-const QRCode = require('qrcode');
+const { sendProfileQr } = require('./profile-qr');
 
 async function promptThemeSelection(bot, userSessions, chatId) {
   const session = userSessions[chatId];
@@ -64,17 +64,7 @@ async function saveBusinessToDatabase(bot, supabase, userSessions, chatId) {
     );
 
     try {
-      const qrImage = await QRCode.toBuffer(fullUrl, {
-        errorCorrectionLevel: 'M',
-        width: 640,
-        margin: 2,
-      });
-      await bot.sendPhoto(
-        chatId,
-        qrImage,
-        { caption: `QR Code profil ${session.business_name}. Pindai untuk membuka halaman profil.` },
-        { filename: 'lapaklink-profile-qr.png', contentType: 'image/png' }
-      );
+      await sendProfileQr(bot, chatId, session);
     } catch (qrError) {
       console.error('QR profil gagal dibuat/dikirim:', qrError);
       await bot.sendMessage(chatId, 'Profil berhasil dibuat, tetapi QR Code belum berhasil dikirim. Tautan profil di atas tetap bisa digunakan.');

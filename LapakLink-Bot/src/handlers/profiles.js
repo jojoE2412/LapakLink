@@ -1,5 +1,6 @@
 const { listOwnedBusinesses } = require('../services/business-edit');
 const { getBusinessUrl } = require('../helpers');
+const { sendProfileQr } = require('../services/profile-qr');
 
 function registerProfileListHandler(bot, supabase) {
   bot.onText(/^\/profil(?:@\w+)?\s*$/i, async (msg) => {
@@ -15,14 +16,23 @@ function registerProfileListHandler(bot, supabase) {
         return;
       }
 
-      const profiles = businesses
-        .map((business, index) => `${index + 1}. ${business.business_name}\n${getBusinessUrl(business.slug)}`)
-        .join('\n\n');
-
       await bot.sendMessage(
         chatId,
-        `Berikut profil usaha yang tersimpan untuk akun Anda:\n\n${profiles}\n\nUntuk mengubah salah satunya, ketik /edit.`
+        `📚 Profil usaha Anda (${businesses.length})\nBerikut tautan dan QR Code untuk setiap profil. Pindai QR untuk membuka halaman usaha.\n\nUntuk mengubah profil, ketik /edit.`
       );
+
+      for (const [index, business] of businesses.entries()) {
+        const captionPrefix = `PROFIL ${index + 1} DARI ${businesses.length}`;
+        try {
+          await sendProfileQr(bot, chatId, business, captionPrefix);
+        } catch (qrError) {
+          console.error(`Gagal mengirim QR profil ${business.slug}:`, qrError);
+          await bot.sendMessage(
+            chatId,
+            `${index + 1}. ${business.business_name}\n${getBusinessUrl(business.slug)}\n(QR belum berhasil dikirim)`
+          );
+        }
+      }
     } catch (error) {
       console.error('Gagal mengambil daftar profil pengguna:', error);
       const message =
