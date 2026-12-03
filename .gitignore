@@ -1,0 +1,9 @@
+.next/
+node_modules/
+.vercel/
+*.tsbuildinfo
+
+# Local credentials
+.env
+.env.*
+!.env.example
