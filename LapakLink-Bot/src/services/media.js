@@ -6,14 +6,30 @@ async function uploadTelegramMedia({
   fileName,
   contentType,
 }) {
-  let stage = 'telegram';
+  let stage = 'telegram_file_info';
   try {
-    const fileLink = await bot.getFileLink(fileId);
-    const response = await axios.get(fileLink, {
-      responseType: 'arraybuffer',
-      timeout: 20000,
-    });
-    const fileBuffer = Buffer.from(response.data);
+    const fileInfoResponse = await fetch(
+      `https://api.telegram.org/bot${bot.token}/getFile?file_id=${encodeURIComponent(fileId)}`,
+      { signal: AbortSignal.timeout(20000) }
+    );
+    const fileInfo = await fileInfoResponse.json();
+    if (!fileInfoResponse.ok || !fileInfo.ok || !fileInfo.result?.file_path) {
+      const telegramError = new Error(fileInfo.description || 'Telegram tidak dapat memberikan file foto.');
+      telegramError.code = fileInfoResponse.status;
+      throw telegramError;
+    }
+
+    stage = 'telegram_file_download';
+    const fileResponse = await fetch(
+      `https://api.telegram.org/file/bot${bot.token}/${fileInfo.result.file_path}`,
+      { signal: AbortSignal.timeout(20000) }
+    );
+    if (!fileResponse.ok) {
+      const telegramError = new Error('Telegram gagal mengirim file foto.');
+      telegramError.code = fileResponse.status;
+      throw telegramError;
+    }
+    const fileBuffer = Buffer.from(await fileResponse.arrayBuffer());
 
     stage = 'storage';
     const { error: uploadError } = await supabase.storage
@@ -44,7 +60,7 @@ function getMediaUploadFailureMessage(error) {
   const code = String(error?.uploadCode || '').toUpperCase();
   const details = String(error?.uploadMessage || '').toLowerCase();
 
-  if (error?.uploadStage === 'telegram') {
+  if (String(error?.uploadStage || '').startsWith('telegram')) {
     if (code === '404' || details.includes('file_id') || details.includes('file is too old')) {
       return 'Foto tidak dapat diambil dari Telegram. Silakan kirim ulang fotonya.';
     }
