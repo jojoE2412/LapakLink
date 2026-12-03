@@ -11,9 +11,9 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(process.cwd(), ".."),
     resolveAlias: {
-      "node-telegram-bot-api": "./lapaklink-web/node_modules/node-telegram-bot-api",
-      axios: "./lapaklink-web/node_modules/axios",
-      "@supabase/supabase-js": "./lapaklink-web/node_modules/@supabase/supabase-js",
+      "node-telegram-bot-api": "./node_modules/node-telegram-bot-api",
+      axios: "./node_modules/axios",
+      "@supabase/supabase-js": "./node_modules/@supabase/supabase-js",
     },
     rules: {
       "*.css": {
