@@ -10,8 +10,10 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
+    "axios": "^1.21.1",
     "lapaklink-bot": "file:../LapakLink-Bot",
     "next": "16.4.6",
+    "node-telegram-bot-api": "^0.66.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },

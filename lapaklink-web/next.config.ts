@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  serverExternalPackages: ["node-telegram-bot-api", "axios"],
   turbopack: {
     root: path.resolve(process.cwd(), ".."),
     rules: {
