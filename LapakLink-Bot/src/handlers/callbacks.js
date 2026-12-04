@@ -207,15 +207,25 @@ function registerCallbackHandler(bot, supabase, userSessions) {
     }
 
     if (data === 'done_photos') {
-      if (session?.mode === 'edit' || session?.step !== 'ASK_PHOTOS') {
-        await bot.sendMessage(chatId, 'Sesi pengiriman foto sudah berakhir. Ketik /BuatWeb untuk memulai profil baru.');
+      if (session?.mode === 'edit') {
+        await bot.sendMessage(chatId, 'Tombol ini untuk pembuatan profil baru. Untuk menyelesaikan edit foto, gunakan tombol Selesai di menu edit.');
+        return;
+      }
+
+      if (session?.step !== 'ASK_PHOTOS') {
+        const nextStepMessage = session?.step === 'ASK_VIDEO'
+          ? 'Foto sudah selesai diproses. Kirim video profil atau tekan tombol Lewati Video untuk lanjut.'
+          : session?.step === 'SELECT_THEME'
+            ? 'Foto sudah selesai diproses. Pilih tema profil dari tombol yang tersedia untuk menyimpan usaha Anda.'
+            : 'Sesi pengiriman foto sudah tidak aktif. Ketik /BuatWeb untuk memulai profil baru.';
+        await bot.sendMessage(chatId, nextStepMessage);
         return;
       }
 
       session.step = 'ASK_VIDEO';
       await bot.sendMessage(
         chatId,
-        '🎥 Kirim video promosi singkat atau tautan video. Jika belum ada, tekan *Lewati video*.',
+        `✅ ${session.photo_urls?.length || 0} foto berhasil tersimpan.\n\n🎥 Kirim video promosi singkat atau tautan video. Jika belum ada, tekan *Lewati video*.` ,
         {
           parse_mode: 'Markdown',
           reply_markup: {
