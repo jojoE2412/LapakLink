@@ -237,6 +237,11 @@ function registerMessageHandler(bot, supabase, axios, userSessions) {
         await bot.sendMessage(chatId, 'Silakan pilih tema menggunakan salah satu tombol di atas.');
         break;
       }
+
+      case 'SELECT_COLOR': {
+        await bot.sendMessage(chatId, 'Silakan pilih warna dominan menggunakan salah satu tombol di atas.');
+        break;
+      }
     }
   });
 }

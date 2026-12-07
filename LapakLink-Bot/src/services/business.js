@@ -1,4 +1,4 @@
-const { THEMES, createThemeKeyboard } = require('../themes');
+const { THEMES, createThemeKeyboard, createColorKeyboard } = require('../themes');
 const { getBusinessUrl } = require('../helpers');
 const { sendProfileQr } = require('./profile-qr');
 
@@ -21,6 +21,20 @@ async function promptThemeSelection(bot, userSessions, chatId) {
     chatId,
     `Hampir selesai! Pilih tampilan untuk halaman usaha Anda:\n\n${themeList}`,
     { reply_markup: createThemeKeyboard() }
+  );
+}
+
+async function promptColorSelection(bot, session, chatId) {
+  if (!session || !session.theme || !session.layout) {
+    await bot.sendMessage(chatId, 'Pilih layout profil terlebih dahulu. Ketik /BuatWeb jika sesi sudah berakhir.');
+    return;
+  }
+
+  session.step = 'SELECT_COLOR';
+  await bot.sendMessage(
+    chatId,
+    '🎨 Pilih warna dominan untuk website Anda. Warna dapat diganti lagi dari panel Tampilan di halaman profil:',
+    { reply_markup: createColorKeyboard() }
   );
 }
 
@@ -56,7 +70,7 @@ async function saveBusinessToDatabase(bot, supabase, userSessions, chatId) {
       throw error;
     }
 
-    const fullUrl = getBusinessUrl(session.slug);
+    const fullUrl = getBusinessUrl(session.slug, undefined, session);
 
     await bot.sendMessage(
       chatId,
@@ -81,4 +95,4 @@ async function saveBusinessToDatabase(bot, supabase, userSessions, chatId) {
   }
 }
 
-module.exports = { promptThemeSelection, saveBusinessToDatabase };
+module.exports = { promptThemeSelection, promptColorSelection, saveBusinessToDatabase };

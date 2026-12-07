@@ -40,8 +40,15 @@ function getProfileUrl(slug, req) {
   return `${getBaseUrl(req)}/u/${encodeURIComponent(cleanSlug)}`;
 }
 
-function getBusinessUrl(slug, req) {
-  return getProfileUrl(slug, req);
+function getBusinessUrl(slug, req, options = {}) {
+  const url = new URL(getProfileUrl(slug, req));
+  const { LAYOUT_BY_THEME, DEFAULT_COLOR_BY_THEME } = require('./themes');
+  const theme = String(options.theme || 'minimal-modern');
+  const layout = options.layout || LAYOUT_BY_THEME[theme] || 'tema-standar';
+  const color = options.color || DEFAULT_COLOR_BY_THEME[theme] || 'midnight-blue';
+  url.searchParams.set('layout', layout);
+  url.searchParams.set('color', color);
+  return url.toString();
 }
 
 module.exports = { createSlug, escapeMarkdown, getBaseUrl, getProfileUrl, getBusinessUrl };

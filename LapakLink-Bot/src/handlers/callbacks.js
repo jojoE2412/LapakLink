@@ -1,6 +1,6 @@
 const { createSession } = require('../sessions');
-const { createThemeKeyboard, parseThemeCallback } = require('../themes');
-const { promptThemeSelection, saveBusinessToDatabase } = require('../services/business');
+const { createThemeKeyboard, parseThemeCallback, parseColorCallback, LAYOUT_BY_THEME } = require('../themes');
+const { promptThemeSelection, promptColorSelection, saveBusinessToDatabase } = require('../services/business');
 const { getBusinessUrl } = require('../helpers');
 const {
   getOwnedBusiness,
@@ -182,7 +182,7 @@ function registerCallbackHandler(bot, supabase, userSessions) {
       delete userSessions[chatId];
       await bot.sendMessage(
         chatId,
-        `✅ Selesai, perubahan profil sudah disimpan.\n\nLink profil:\n${getBusinessUrl(session.slug)}\n\nUntuk melihat profil lain, ketik /profil.`
+        `✅ Selesai, perubahan profil sudah disimpan.\n\nLink profil:\n${getBusinessUrl(session.slug, undefined, session)}\n\nUntuk melihat profil lain, ketik /profil.`
       );
       return;
     }
@@ -247,6 +247,18 @@ function registerCallbackHandler(bot, supabase, userSessions) {
       return;
     }
 
+    const selectedColor = parseColorCallback(data);
+    if (selectedColor) {
+      if (session?.mode === 'edit' || session?.step !== 'SELECT_COLOR') {
+        await bot.sendMessage(chatId, 'Pilih warna setelah memilih layout pada proses BuatWeb. Ketik /BuatWeb untuk memulai profil baru.');
+        return;
+      }
+
+      session.color = selectedColor;
+      await saveBusinessToDatabase(bot, supabase, userSessions, chatId);
+      return;
+    }
+
     const selectedTheme = parseThemeCallback(data);
     if (selectedTheme) {
       if (session?.mode === 'edit') {
@@ -288,7 +300,9 @@ function registerCallbackHandler(bot, supabase, userSessions) {
       }
 
       session.theme = selectedTheme;
-      await saveBusinessToDatabase(bot, supabase, userSessions, chatId);
+      session.layout = LAYOUT_BY_THEME[selectedTheme] || 'tema-standar';
+      await promptColorSelection(bot, session, chatId);
+      return;
     }
   });
 }

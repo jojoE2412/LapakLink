@@ -2,7 +2,7 @@ const QRCode = require('qrcode');
 const { getBusinessUrl } = require('../helpers');
 
 async function sendProfileQr(bot, chatId, business, captionPrefix = '') {
-  const profileUrl = getBusinessUrl(business.slug);
+  const profileUrl = getBusinessUrl(business.slug, undefined, business);
   const qrImage = await QRCode.toBuffer(profileUrl, {
     errorCorrectionLevel: 'M',
     width: 640,
