@@ -3,6 +3,7 @@ export interface ProfileHeroProps {
   description: string;
   location: string;
   priceRange: string;
+  operatingHours: string;
   themeLabel: string;
   isProduct: boolean;
   photoUrl?: string;

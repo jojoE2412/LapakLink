@@ -7,6 +7,6 @@ export default function TemaRapiGrid(props: ProfileHeroProps) {
     <div className="ll-layout-rapi-grid-topline"><span>PROFIL BISNIS</span><i /><span>USAHA LOKAL</span></div>
     <HeroContent {...props} />
     <HeroMedia {...props} />
-    <div className="ll-layout-rapi-grid-status"><b /><span>INFORMASI OPERASIONAL</span><strong>{props.priceRange || 'Hubungi untuk kisaran harga'}</strong></div>
+    <div className="ll-layout-rapi-grid-status"><b /><span>JAM OPERASIONAL</span><strong>{props.operatingHours}</strong></div>
   </section>;
 }

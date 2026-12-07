@@ -10,6 +10,7 @@ import './layouts/tema-natural/tema-natural.css';
 import './layouts/tema-toko-online/tema-toko-online.css';
 import './layouts/tema-ramai-gaul/tema-ramai-gaul.css';
 import './layouts/tema-rapi-grid/tema-rapi-grid.css';
+import './layouts/profile-overrides.css';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
