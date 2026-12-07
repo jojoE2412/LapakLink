@@ -1,38 +1,38 @@
 const THEMES = [
   {
     key: 'minimal-modern',
-    label: 'Minimal Modern',
-    description: 'Bersih dan fokus pada informasi usaha.',
-  },
-  {
-    key: 'kuliner-hangat',
-    label: 'Kuliner Hangat',
-    description: 'Warna hangat untuk makanan dan minuman.',
-  },
-  {
-    key: 'natural-organik',
-    label: 'Natural Organik',
-    description: 'Nuansa alami untuk produk kebun dan kerajinan.',
-  },
-  {
-    key: 'nusantara',
-    label: 'Tradisional Nusantara',
-    description: 'Aksen lokal untuk produk khas dan kerajinan.',
-  },
-  {
-    key: 'fashion-editorial',
-    label: 'Fashion Editorial',
-    description: 'Tampilan katalog yang menonjolkan foto produk.',
-  },
-  {
-    key: 'ceria-berani',
-    label: 'Ceria & Berani',
-    description: 'Warna cerah dan ekspresif.',
+    label: 'Tema Standar',
+    description: 'Tampilan simpel mewah dengan susunan yang terstruktur.',
   },
   {
     key: 'premium-elegan',
-    label: 'Premium Elegan',
-    description: 'Tampilan berkelas dengan warna yang tenang.',
+    label: 'Tema Elegan',
+    description: 'Gaya editorial berkelas dengan bingkai foto artistik.',
+  },
+  {
+    key: 'kuliner-hangat',
+    label: 'Tema Hangat',
+    description: 'Gaya editorial cozy dengan nuansa hangat.',
+  },
+  {
+    key: 'natural-organik',
+    label: 'Tema Natural',
+    description: 'Gaya segar dan organik dengan bentuk yang mengalir.',
+  },
+  {
+    key: 'fashion-editorial',
+    label: 'Toko Online',
+    description: 'Etalase produk bergaya e-commerce modern.',
+  },
+  {
+    key: 'ceria-berani',
+    label: 'Ramai & Gaul',
+    description: 'Tampilan playful dengan pola dan aksen berani.',
+  },
+  {
+    key: 'nusantara',
+    label: 'Rapi Grid',
+    description: 'Tata letak simetris untuk informasi yang mudah dipindai.',
   },
 ];
 

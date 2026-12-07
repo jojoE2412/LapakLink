@@ -30,11 +30,11 @@ export interface BusinessProfileData {
 }
 
 const LAYOUTS = [
-  { id: 'tema-standar', name: 'Standar', note: 'Simpel mewah' },
-  { id: 'tema-elegan', name: 'Elegan', note: 'Majalah berkelas' },
-  { id: 'tema-hangat', name: 'Hangat', note: 'Editorial kuliner' },
-  { id: 'tema-natural', name: 'Natural', note: 'Segar organik' },
-  { id: 'tema-toko-online', name: 'Toko Online', note: 'Etalase profesional' },
+  { id: 'tema-standar', name: 'Tema Standar', note: 'Simpel mewah dan terstruktur' },
+  { id: 'tema-elegan', name: 'Tema Elegan', note: 'Majalah estetik berkelas' },
+  { id: 'tema-hangat', name: 'Tema Hangat', note: 'Editorial kuliner yang cozy' },
+  { id: 'tema-natural', name: 'Tema Natural', note: 'Segar, organik, dan mengalir' },
+  { id: 'tema-toko-online', name: 'Toko Online', note: 'Etalase e-commerce profesional' },
   { id: 'tema-ramai-gaul', name: 'Ramai & Gaul', note: 'Playful dan berani' },
   { id: 'tema-rapi-grid', name: 'Rapi Grid', note: 'Terstruktur simetris' },
 ] as const;
@@ -90,14 +90,13 @@ export default function BusinessProfileClient({ business }: { business: Business
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const savedLayout = window.localStorage.getItem(`lapaklink:${business.slug}:layout`);
     const savedColor = window.localStorage.getItem(`lapaklink:${business.slug}:color`);
     if (validLayout(params.get('layout'))) setLayout(params.get('layout') as LayoutId);
-    else if (validLayout(savedLayout)) setLayout(savedLayout);
+    else setLayout(dbThemeToLayout(business.theme));
     if (validColor(params.get('color'))) setColor(params.get('color') as ColorId);
     else if (validColor(savedColor)) setColor(savedColor);
     setPreferencesReady(true);
-  }, [business.slug]);
+  }, [business.slug, business.theme]);
 
   useEffect(() => {
     if (!preferencesReady) return;
@@ -146,7 +145,7 @@ export default function BusinessProfileClient({ business }: { business: Business
     description: business.description || '',
     location: business.location || address,
     priceRange: business.price_range || '',
-    themeLabel: LAYOUTS.find((item) => item.id === layout)?.name || 'Standar',
+    themeLabel: LAYOUTS.find((item) => item.id === layout)?.name || 'Tema Standar',
     isProduct,
     photoUrl: photos[0],
     phone: phone || undefined,

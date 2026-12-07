@@ -15,7 +15,11 @@ function escapeMarkdown(value = '') {
 function getBaseUrl(req) {
   const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.BASE_URL;
   if (configuredUrl) {
-    return configuredUrl.replace(/\/+$/, '');
+    const trimmedUrl = configuredUrl.trim().replace(/\/+$/, '');
+    const normalizedUrl = /^https?:\/\//i.test(trimmedUrl)
+      ? trimmedUrl
+      : `https://${trimmedUrl}`;
+    return normalizedUrl.replace(/\/+$/, '');
   }
 
   if (req) {
