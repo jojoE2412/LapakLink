@@ -14,7 +14,13 @@ function registerCallbackHandler(bot, supabase, userSessions) {
     const chatId = query.message && query.message.chat.id;
     const data = query.data || '';
 
-    await bot.answerCallbackQuery(query.id);
+    // Do not let a stale/expired Telegram callback acknowledgement prevent
+    // the actual button action from being handled.
+    try {
+      await bot.answerCallbackQuery(query.id);
+    } catch (error) {
+      console.warn('Gagal mengakui callback Telegram:', error?.response?.body?.description || error?.message || 'unknown error');
+    }
 
     if (chatId === undefined) {
       return;
@@ -36,6 +42,7 @@ function registerCallbackHandler(bot, supabase, userSessions) {
     }
 
     const session = userSessions[chatId];
+    console.info('[telegram-callback]', data.split(':', 1)[0], 'step:', session?.step || 'none');
     if (session?.mode === 'edit' && session.telegram_user_id !== query.from.id) {
       await bot.sendMessage(chatId, 'Proses edit ini dimulai oleh pengguna lain. Minta pemiliknya untuk menyelesaikan atau membatalkannya.');
       return;
