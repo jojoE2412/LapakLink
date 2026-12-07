@@ -1,5 +1,5 @@
 const { createSession } = require('../sessions');
-const { createThemeKeyboard, parseThemeCallback, parseColorCallback, LAYOUT_BY_THEME } = require('../themes');
+const { createThemeKeyboard, createColorKeyboard, parseThemeCallback, parseColorCallback, LAYOUT_BY_THEME } = require('../themes');
 const { promptThemeSelection, promptColorSelection, saveBusinessToDatabase } = require('../services/business');
 const { getBusinessUrl } = require('../helpers');
 const {
@@ -8,6 +8,7 @@ const {
   EDITABLE_FIELDS,
 } = require('../services/business-edit');
 const { showEditFields } = require('./edit');
+const { sendProfileQr } = require('../services/profile-qr');
 
 function registerCallbackHandler(bot, supabase, userSessions) {
   bot.on('callback_query', async (query) => {
@@ -186,11 +187,16 @@ function registerCallbackHandler(bot, supabase, userSessions) {
         return;
       }
 
-      delete userSessions[chatId];
       await bot.sendMessage(
         chatId,
         `✅ Selesai, perubahan profil sudah disimpan.\n\nLink profil:\n${getBusinessUrl(session.slug, undefined, session)}\n\nUntuk melihat profil lain, ketik /profil.`
       );
+      try {
+        await sendProfileQr(bot, chatId, session, 'QR PROFIL TERBARU');
+      } catch (error) {
+        console.error('QR profil setelah edit gagal dikirim:', error);
+      }
+      delete userSessions[chatId];
       return;
     }
 
@@ -256,6 +262,17 @@ function registerCallbackHandler(bot, supabase, userSessions) {
 
     const selectedColor = parseColorCallback(data);
     if (selectedColor) {
+      if (session?.mode === 'edit' && session.step === 'EDIT_COLOR') {
+        session.color = selectedColor;
+        await showEditFields(
+          bot,
+          session,
+          chatId,
+          '✅ Warna tampilan dipilih. Tautan dan QR dengan warna ini akan dikirim saat Anda menekan Selesai edit.'
+        );
+        return;
+      }
+
       if (session?.mode === 'edit' || session?.step !== 'SELECT_COLOR') {
         await bot.sendMessage(chatId, 'Pilih warna setelah memilih layout pada proses BuatWeb. Ketik /BuatWeb untuk memulai profil baru.');
         return;
@@ -289,7 +306,14 @@ function registerCallbackHandler(bot, supabase, userSessions) {
           }
 
           session.theme = selectedTheme;
-          await showEditFields(bot, session, chatId, '✅ Tema profil berhasil diperbarui.');
+          session.layout = LAYOUT_BY_THEME[selectedTheme] || 'tema-standar';
+          session.step = 'EDIT_COLOR';
+          await bot.sendMessage(
+            chatId,
+            '✅ Tema berhasil diperbarui. Sekarang pilih warna dominan untuk tautan dan QR profil:',
+            { reply_markup: createColorKeyboard() }
+          );
+          return;
         } catch (error) {
           console.error('Gagal memperbarui tema:', error);
           const message =

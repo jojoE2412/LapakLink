@@ -28,7 +28,7 @@ test('lists businesses filtered to the requesting Telegram user', async () => {
 
   assert.deepEqual(businesses, expectedBusinesses);
   assert.deepEqual(calls, [
-    ['select', 'id, slug, business_name, business_type'],
+    ['select', 'id, slug, business_name, business_type, theme'],
     ['eq', 'telegram_user_id', 12345],
     ['order', 'business_name', { ascending: true }],
   ]);

@@ -11,6 +11,7 @@ test('selecting an owned profile stores its database id in the edit session', as
     slug: 'warung',
     business_name: 'Warung',
     business_type: 'product',
+    theme: 'minimal-modern',
   };
   const queryBuilder = {
     select(columns) {
@@ -48,7 +49,7 @@ test('selecting an owned profile stores its database id in the edit session', as
   assert.equal(sessions[chatId].business_id, business.id);
   assert.equal(sessions[chatId].business_name, business.business_name);
   assert.deepEqual(calls, [
-    ['select', 'id, slug, business_name, business_type'],
+    ['select', 'id, slug, business_name, business_type, theme'],
     ['eq', 'id', 'profile-1'],
     ['eq', 'telegram_user_id', userId],
   ]);

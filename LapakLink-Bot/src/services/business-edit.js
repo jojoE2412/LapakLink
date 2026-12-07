@@ -8,7 +8,7 @@ const EDITABLE_FIELDS = [
   { key: 'whatsapp_number', label: 'Nomor WhatsApp', kind: 'text' },
   { key: 'photo_urls', label: 'Foto / galeri', kind: 'photos' },
   { key: 'video_url', label: 'Video profil', kind: 'video' },
-  { key: 'theme', label: 'Tema halaman', kind: 'theme' },
+  { key: 'theme', label: 'Tema dan warna halaman', kind: 'theme' },
 ];
 
 const TEXT_FIELDS = new Set([
@@ -25,7 +25,7 @@ const TEXT_FIELDS = new Set([
 async function listOwnedBusinesses(supabase, telegramUserId) {
   const { data, error } = await supabase
     .from('businesses')
-    .select('id, slug, business_name, business_type')
+    .select('id, slug, business_name, business_type, theme')
     .eq('telegram_user_id', telegramUserId)
     .order('business_name', { ascending: true });
 
@@ -39,7 +39,7 @@ async function listOwnedBusinesses(supabase, telegramUserId) {
 async function getOwnedBusiness(supabase, telegramUserId, businessId) {
   const { data, error } = await supabase
     .from('businesses')
-    .select('id, slug, business_name, business_type')
+    .select('id, slug, business_name, business_type, theme')
     .eq('id', businessId)
     .eq('telegram_user_id', telegramUserId)
     .maybeSingle();

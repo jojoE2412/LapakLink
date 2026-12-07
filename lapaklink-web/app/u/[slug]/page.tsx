@@ -2,6 +2,14 @@ import { Suspense } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { notFound } from 'next/navigation';
 import BusinessProfileClient, { type BusinessProfileData } from './BusinessProfileClient';
+import './layouts/profile-shared.css';
+import './layouts/tema-standar/tema-standar.css';
+import './layouts/tema-elegan/tema-elegan.css';
+import './layouts/tema-hangat/tema-hangat.css';
+import './layouts/tema-natural/tema-natural.css';
+import './layouts/tema-toko-online/tema-toko-online.css';
+import './layouts/tema-ramai-gaul/tema-ramai-gaul.css';
+import './layouts/tema-rapi-grid/tema-rapi-grid.css';
 
 interface PageProps {
   params: Promise<{ slug: string }>;

@@ -1,8 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { resolveTheme, THEMES } from './themes';
+import { resolveTheme } from './themes';
 import { getProfileUrl } from '@/lib/url';
+import TemaStandar from './layouts/tema-standar/TemaStandar';
+import TemaElegan from './layouts/tema-elegan/TemaElegan';
+import TemaHangat from './layouts/tema-hangat/TemaHangat';
+import TemaNatural from './layouts/tema-natural/TemaNatural';
+import TemaTokoOnline from './layouts/tema-toko-online/TemaTokoOnline';
+import TemaRamaiGaul from './layouts/tema-ramai-gaul/TemaRamaiGaul';
+import TemaRapiGrid from './layouts/tema-rapi-grid/TemaRapiGrid';
 
 export interface BusinessProfileData {
   id: string | number;
@@ -120,7 +127,6 @@ export default function BusinessProfileClient({ business }: { business: Business
 
   const isProduct = business.business_type === 'product';
   const legacyTheme = resolveTheme(business.theme);
-  const theme = THEMES[legacyTheme];
   const palette = useMemo(() => COLORS.find((item) => item.id === color) || COLORS[0], [color]);
   const photos = (business.photo_urls || []).filter(Boolean).slice(0, 5);
   const address = business.address || business.location || '';
@@ -135,6 +141,28 @@ export default function BusinessProfileClient({ business }: { business: Business
     '--ll-paper': palette.paper,
     '--ll-soft': palette.soft,
   } as CSSProperties;
+  const heroProps = {
+    businessName: business.business_name,
+    description: business.description || '',
+    location: business.location || address,
+    priceRange: business.price_range || '',
+    themeLabel: LAYOUTS.find((item) => item.id === layout)?.name || 'Standar',
+    isProduct,
+    photoUrl: photos[0],
+    phone: phone || undefined,
+    mapsUrl: business.maps_url,
+    waLink,
+    onPhotoClick: setSelectedPhoto,
+  };
+  const HeroLayout = {
+    'tema-standar': TemaStandar,
+    'tema-elegan': TemaElegan,
+    'tema-hangat': TemaHangat,
+    'tema-natural': TemaNatural,
+    'tema-toko-online': TemaTokoOnline,
+    'tema-ramai-gaul': TemaRamaiGaul,
+    'tema-rapi-grid': TemaRapiGrid,
+  }[layout];
 
   const copyLink = async () => {
     try {
@@ -165,26 +193,7 @@ export default function BusinessProfileClient({ business }: { business: Business
       </header>
 
       <main className="ll-main">
-        <section id="profil" data-profile-section className="ll-hero">
-          <div className="ll-hero-orb ll-orb-one" /><div className="ll-hero-orb ll-orb-two" />
-          <div className="ll-hero-copy">
-            <div className="ll-eyebrow"><span>{isProduct ? 'PRODUK PILIHAN' : 'JASA TERPERCAYA'}</span><i />{theme.label}</div>
-            <p className="ll-overline">Usaha lokal · {business.location || 'Indonesia'}</p>
-            <h1>{business.business_name}</h1>
-            <p className="ll-description">{business.description || 'Temukan informasi usaha, layanan, dan cara menghubungi kami di halaman ini.'}</p>
-            <div className="ll-cta-row">
-              {waLink && <a className="ll-primary" href={waLink} target="_blank" rel="noreferrer"><span>WhatsApp</span>{isProduct ? 'Pesan sekarang' : 'Tanya layanan'} <b>↗</b></a>}
-              {phone && <a className="ll-ghost" href={`tel:+${phone}`}>Telepon <span>+{phone}</span></a>}
-              {business.maps_url && <a className="ll-ghost ll-mobile-map" href={business.maps_url} target="_blank" rel="noreferrer">Lihat lokasi ↗</a>}
-            </div>
-            <div className="ll-trustline"><span className="ll-live-dot" /> Informasi langsung dari pemilik usaha</div>
-          </div>
-          <aside className="ll-hero-aside">
-            {photos[0] ? <button className="ll-cover-photo" type="button" onClick={() => setSelectedPhoto(photos[0])} aria-label="Perbesar foto utama"><img src={photos[0]} alt={`${business.business_name} — foto utama`} /><span>PORTOFOLIO <b>↗</b></span></button> : <div className="ll-cover-monogram"><span>{business.business_name.slice(0, 1).toUpperCase()}</span><small>USAHA LOKAL</small></div>}
-            <div className="ll-aside-caption"><span>KENALI USAHA</span><b>{business.business_name}</b><small>{business.price_range || 'Hubungi untuk informasi'}</small></div>
-          </aside>
-          <div className="ll-hero-bottom"><span>SCROLL UNTUK MENJELAJAH</span><b>⌄</b><span>01 — 0{photos.length + (business.video_url ? 3 : 2)}</span></div>
-        </section>
+        <HeroLayout {...heroProps} />
 
         {layout === 'tema-toko-online' && <nav className="ll-category-strip" aria-label="Akses cepat">
           <button type="button" onClick={() => nav('galeri')}><span>✳</span><b>{isProduct ? 'Katalog' : 'Portofolio'}</b></button>

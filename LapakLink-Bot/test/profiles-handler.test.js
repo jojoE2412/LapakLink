@@ -31,6 +31,9 @@ test('/profil lists profile names and links for the Telegram user', async () => 
     sendMessage: async (...args) => {
       replies.push(args);
     },
+    sendPhoto: async (...args) => {
+      replies.push(args);
+    },
   };
 
   registerProfileListHandler(bot, supabase);
@@ -41,9 +44,9 @@ test('/profil lists profile names and links for the Telegram user', async () => 
   });
 
   assert.deepEqual(calls, [
-    ['select', 'id, slug, business_name, business_type'],
+    ['select', 'id, slug, business_name, business_type, theme'],
     ['eq', 'telegram_user_id', telegramUserId],
   ]);
-  assert.match(replies[0][1], /Warung Senja/);
-  assert.match(replies[0][1], /http:\/\/localhost:3000\/u\/warung-senja/);
+  assert.match(replies[1][2].caption, /Warung Senja/);
+  assert.ok(replies[1][2].caption.includes('http://localhost:3000/u/warung-senja?layout=tema-standar&color=midnight-blue'));
 });

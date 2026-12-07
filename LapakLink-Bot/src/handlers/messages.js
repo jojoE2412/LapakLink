@@ -263,6 +263,11 @@ async function handleEditMessage(bot, supabase, axios, userSessions, msg, sessio
     return;
   }
 
+  if (session.step === 'EDIT_COLOR') {
+    await bot.sendMessage(chatId, 'Pilih warna tampilan melalui salah satu tombol di atas.');
+    return;
+  }
+
   if (session.step === 'EDIT_VALUE') {
     if (!msg.text || !msg.text.trim()) {
       await bot.sendMessage(chatId, 'Kirim nilai pengganti dalam bentuk teks agar profil bisa diperbarui.');
