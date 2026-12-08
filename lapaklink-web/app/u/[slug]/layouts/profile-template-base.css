@@ -182,7 +182,7 @@
 .ll-site .ll-screen-profile .ll-cover-monogram :where(span,small) { color:var(--ll-text-main)!important; }
 .ll-site[data-layout="tema-rapi-grid"] .ll-header-grid :where(.ll-brand, .ll-nav button, .ll-header-actions a, .ll-header-actions button) { color:var(--ll-text-main)!important; }
 .ll-site[data-layout="tema-rapi-grid"] .ll-brand-mark { color:var(--ll-accent-text)!important; }
-.ll-site[data-layout="tema-ramai-gaul"] .ll-header-playful :where(.ll-brand, .ll-header-actions a, .ll-header-actions button) { color:var(--ll-accent-text)!important; }
+.ll-site[data-layout="tema-ramai-gaul"] .ll-header-playful .ll-brand { color:var(--ll-accent-text)!important; }
 .ll-site .ll-screen :where(h1, h2, h3, strong, b) {
   color: var(--ll-text-main);
 }

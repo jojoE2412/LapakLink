@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { resolveTheme } from './themes';
 import { getProfileUrl } from '@/lib/url';
+import { getBusinessOpenStatus } from '@/lib/profile-text';
+import type { ProfileTextEnrichment } from '@/lib/profile-text';
 import { DOMINANT_COLOR_LABELS, THEME_PALETTE, type DominantColorKey } from '@/lib/theme-palette';
 import TemaStandar from './layouts/tema-standar/TemaStandar';
 import TemaElegan from './layouts/tema-elegan/TemaElegan';
@@ -61,47 +63,13 @@ const REVEAL_MOTIONS: Record<LayoutId, RevealMotion> = {
   'tema-rapi-grid': { distance: 22, duration: 0.45, ease: [0.25, 1, 0.5, 1] },
 };
 
-function getBusinessOpenStatus(hours: string): boolean | null {
-  const text = (hours || '').toLowerCase();
-  if (!text || /tutup|libur|janji temu/i.test(text)) return null;
-  const dayIds: Record<string, number> = { minggu: 0, senin: 1, selasa: 2, rabu: 3, kamis: 4, jumat: 5, sabtu: 6 };
-  const days = Object.keys(dayIds);
-  const range = text.match(/(minggu|senin|selasa|rabu|kamis|jumat|sabtu)\s*(?:-|â€“|sampai)\s*(minggu|senin|selasa|rabu|kamis|jumat|sabtu)/i);
-  const weekday = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long' }).format(new Date()).toLowerCase();
-  const currentDay = dayIds[weekday];
-  if (range && currentDay !== undefined) {
-    const start = dayIds[range[1].toLowerCase()];
-    const end = dayIds[range[2].toLowerCase()];
-    const allowed = start <= end ? days.slice(start, end + 1) : [...days.slice(start), ...days.slice(0, end + 1)];
-    if (!allowed.includes(weekday)) return false;
-  } else if (days.some((day) => new RegExp(`\\b${day}\\b`).test(text)) && !/setiap hari|senin\s*[-â€“]\s*minggu/i.test(text)) {
-    return null;
-  }
-
-  const times = [...text.matchAll(/(\d{1,2})(?:[.:](\d{2}))?\s*(pagi|siang|sore|malam|mlm|am|pm)?/gi)];
-  if (times.length < 2) return null;
-  const toMinutes = (match: RegExpMatchArray) => {
-    let hour = Number(match[1]);
-    const minute = Number(match[2] || 0);
-    const period = (match[3] || '').toLowerCase();
-    if (period === 'pagi' || period === 'am') hour %= 12;
-    else if (['siang', 'sore', 'malam', 'mlm', 'pm'].includes(period)) {
-      hour %= 12;
-      if (period !== 'malam' && period !== 'mlm' || hour !== 0) hour += 12;
-    }
-    if (hour > 23 || minute > 59) return null;
-    return hour * 60 + minute;
-  };
-  const open = toMinutes(times[times.length - 2]);
-  const close = toMinutes(times[times.length - 1]);
-  if (open === null || close === null) return null;
-  const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
-  const currentMinutes = Number(clock.find((part) => part.type === 'hour')?.value || 0) * 60 + Number(clock.find((part) => part.type === 'minute')?.value || 0);
-  return close < open ? currentMinutes >= open || currentMinutes < close : currentMinutes >= open && currentMinutes < close;
-}
-
 const validLayout = (value: string | null): value is LayoutId => LAYOUTS.some((item) => item.id === value);
 const validColor = (value: string | null): value is ColorId => value !== null && COLOR_OPTIONS.includes(value as ColorId);
+
+export interface BusinessProfileClientProps {
+  business: BusinessProfileData;
+  profileText: ProfileTextEnrichment;
+}
 
 function dbThemeToLayout(theme: string | null): LayoutId {
   const resolved = resolveTheme(theme);
@@ -128,7 +96,7 @@ function getYouTubeEmbedUrl(url: string): string | null {
   return match ? `https://www.youtube.com/embed/${match[1]}` : null;
 }
 
-export default function BusinessProfileClient({ business }: { business: BusinessProfileData }) {
+export default function BusinessProfileClient({ business, profileText }: BusinessProfileClientProps) {
   const [layout, setLayout] = useState<LayoutId>(() => dbThemeToLayout(business.theme));
   const [color, setColor] = useState<ColorId>('midnight-blue');
   const [customizerOpen, setCustomizerOpen] = useState(false);
@@ -179,11 +147,11 @@ export default function BusinessProfileClient({ business }: { business: Business
   }, [layout]);
 
   useEffect(() => {
-    const refreshStatus = () => setIsOpen(getBusinessOpenStatus(business.operating_hours));
+    const refreshStatus = () => setIsOpen(getBusinessOpenStatus(profileText.operatingHours));
     refreshStatus();
     const timer = window.setInterval(refreshStatus, 60_000);
     return () => window.clearInterval(timer);
-  }, [business.operating_hours]);
+  }, [profileText.operatingHours]);
 
   useEffect(() => {
     const updatePill = () => {
@@ -204,15 +172,15 @@ export default function BusinessProfileClient({ business }: { business: Business
   const isProduct = business.business_type === 'product';
   const legacyTheme = resolveTheme(business.theme);
   const photos = (business.photo_urls || []).filter(Boolean).slice(0, 5);
-  const address = business.address || business.location || '';
+  const address = profileText.address;
   const phone = normalizeWhatsApp(business.whatsapp_number);
   const waText = encodeURIComponent(`Halo ${business.business_name}, saya melihat profil usaha Anda di LapakLink dan ingin ${isProduct ? 'memesan produk' : 'bertanya tentang layanan'}.`);
   const waLink = phone ? `https://wa.me/${phone}?text=${waText}` : null;
   const videoEmbed = business.video_url ? getYouTubeEmbedUrl(business.video_url) : null;
   const searchTargets = [
-    { section: 'profil', title: business.business_name, text: `${business.business_name} ${business.description || ''}` },
-    { section: 'informasi', title: 'Harga dan jam layanan', text: `${business.price_range} ${business.operating_hours} ${address}` },
-    ...(photos.length ? [{ section: 'galeri', title: isProduct ? 'Katalog produk' : 'Galeri portofolio', text: `${business.business_name} ${business.description || ''}` }] : []),
+    { section: 'profil', title: business.business_name, text: `${business.business_name} ${profileText.description}` },
+    { section: 'informasi', title: 'Harga dan jam layanan', text: `${profileText.priceRange} ${profileText.operatingHours} ${address}` },
+    ...(photos.length ? [{ section: 'galeri', title: isProduct ? 'Katalog produk' : 'Galeri portofolio', text: `${business.business_name} ${profileText.description}` }] : []),
     ...(business.video_url ? [{ section: 'video', title: 'Video profil', text: business.business_name }] : []),
   ];
   const searchMatches = shopSearch.trim()
@@ -245,10 +213,10 @@ export default function BusinessProfileClient({ business }: { business: Business
   } as CSSProperties;
   const heroProps = {
     businessName: business.business_name,
-    description: business.description || '',
-    location: business.location || address,
-    priceRange: business.price_range || '',
-    operatingHours: business.operating_hours || 'Hubungi pemilik untuk jadwal layanan',
+    description: profileText.description,
+    location: profileText.location || address,
+    priceRange: profileText.priceRange,
+    operatingHours: profileText.operatingHours || 'Hubungi pemilik untuk jadwal layanan',
     themeLabel: LAYOUTS.find((item) => item.id === layout)?.name || 'Tema Standar',
     isProduct,
     photoUrl: photos[0],
@@ -297,10 +265,13 @@ export default function BusinessProfileClient({ business }: { business: Business
   const hero = <HeroLayout {...heroProps} />;
   const templateContent = {
     businessName: business.business_name,
-    description: business.description || '',
+    description: profileText.description,
+    informationSummary: profileText.informationSummary,
+    photoCaptions: profileText.photoCaptions,
+    videoSummary: profileText.videoSummary,
     address,
-    operatingHours: business.operating_hours || '',
-    priceRange: business.price_range || '',
+    operatingHours: profileText.operatingHours,
+    priceRange: profileText.priceRange,
     mapsUrl: business.maps_url,
     isProduct,
     photos,

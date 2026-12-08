@@ -34,3 +34,25 @@ Buka http://localhost:3000. Untuk memeriksa versi produksi, jalankan
 
 Jangan commit `.env.local`. File tersebut diabaikan Git; `.env.example` hanya
 berisi nama variabel dan contoh nilai, bukan kredensial.
+
+## Pengayaan teks profil dengan Gemini
+
+Jadwal, tarif, alamat, deskripsi, dan ringkasan profil diproses oleh Gemini
+melalui API server-side. Isi variabel berikut di `.env.local` untuk development
+dan di **Vercel → Project Settings → Environment Variables** untuk deployment:
+
+```env
+GEMINI_API_KEY=your-server-only-gemini-api-key
+GEMINI_MODEL=gemini-2.5-flash
+```
+
+Jangan beri awalan `NEXT_PUBLIC_` pada variabel AI dan jangan commit key.
+Tanpa `GEMINI_API_KEY` atau jika API gagal/timeout, profil tetap tampil memakai
+teks asli dari Supabase; tidak ada template kalimat pengganti. Kesalahan
+provider dicatat di server console. Respons JSON terstruktur dicache di memori
+server selama 6 jam dan kegagalan selama 1 menit; cache tidak bergantung pada
+`layout` atau `color`, dan hasil tidak ditulis ke Supabase.
+
+Data profil yang diperlukan untuk pemformatan dan pengayaan dikirim ke Google
+Gemini. Tautan dan nomor kontak di dalam teks dihapus sebelum dikirim; nomor
+WhatsApp, tautan peta, dan media/foto/video tidak dikirim.

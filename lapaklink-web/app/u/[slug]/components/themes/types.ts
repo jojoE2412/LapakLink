@@ -12,6 +12,9 @@ export interface ProfileFact {
 export interface ProfileTemplateData {
   businessName: string;
   description: string;
+  informationSummary: string;
+  photoCaptions: string[];
+  videoSummary: string;
   address: string;
   operatingHours: string;
   priceRange: string;

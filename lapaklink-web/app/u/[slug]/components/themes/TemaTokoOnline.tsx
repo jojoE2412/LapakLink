@@ -9,7 +9,7 @@ export default function TemaTokoOnline({ palette, brand, navigation, actions, he
     <main className="ll-main ll-main-shop">
       <section style={chapterStyle} id="profil" data-profile-section className="ll-screen ll-screen-profile ll-shop-banner">{hero}<div className="ll-shop-hero-actions">{content.waLink && <a className="ll-primary" href={content.waLink}>Pesan via WhatsApp</a>}<button type="button" onClick={() => onNavigate('galeri')}>Lihat katalog ↓</button></div></section>
       <section style={chapterStyle} id="informasi" data-profile-section className="ll-screen ll-screen-information ll-shop-info">
-        <Reveal motion={revealMotion} className="ll-shop-heading"><small>INFO PESANAN · 01</small><h2>Belanja lebih mudah.</h2><p>{content.description || 'Informasi layanan, area, dan pemesanan.'}</p></Reveal>
+        <Reveal motion={revealMotion} className="ll-shop-heading"><small>INFO PESANAN · 01</small><h2>Belanja lebih mudah.</h2><p>{content.informationSummary}</p></Reveal>
         <div className="ll-shop-order-grid">{facts.map((fact, index) => <Reveal key={fact.label} motion={revealMotion} delay={index * 0.06}><article><span>0{index + 1}</span><small>{fact.label}</small><h3>{fact.value}</h3><p>{fact.detail}</p>{fact.href && <a href={fact.href} target="_blank" rel="noreferrer">Buka lokasi ↗</a>}</article></Reveal>)}</div>
         <div className="ll-shop-shortcuts" aria-label="Akses katalog"><button type="button" onClick={() => onNavigate('galeri')}>01 <b>{content.isProduct ? 'Katalog produk' : 'Portofolio'}</b></button><button type="button" onClick={() => onNavigate('informasi')}>02 <b>Jam operasional</b></button><button type="button" onClick={() => onNavigate('informasi')}>03 <b>Lokasi usaha</b></button></div>
       </section>
@@ -19,7 +19,7 @@ export default function TemaTokoOnline({ palette, brand, navigation, actions, he
         <div className={`ll-shop-product-grid count-${content.photos.length}`}>{content.photos.map((photo, index) => <Reveal key={`${photo}-${index}`} motion={revealMotion} delay={index * 0.04}><PhotoTile content={content} photo={photo} index={index} onPhotoClick={onPhotoClick} /></Reveal>)}</div>
       </section>
       <section style={chapterStyle} id="video" data-profile-section className="ll-screen ll-screen-video ll-shop-media">
-        <Reveal motion={revealMotion} className="ll-shop-video-copy"><small>KENALI PRODUK · 03</small><h2>Cerita dari balik etalase.</h2><p>{content.description || 'Temukan lebih banyak tentang usaha ini.'}</p></Reveal>
+        <Reveal motion={revealMotion} className="ll-shop-video-copy"><small>KENALI PRODUK · 03</small><h2>Cerita dari balik etalase.</h2><p>{content.videoSummary}</p></Reveal>
         <div className="ll-shop-video-grid"><Reveal motion={revealMotion}><VideoPlayer content={content} title={`Video ${content.businessName}`} /></Reveal><aside><b>{content.businessName}</b><span>{content.operatingHours || 'Hubungi kami untuk ketersediaan.'}</span>{content.waLink && <a className="ll-primary" href={content.waLink}>Pesan sekarang</a>}</aside></div>
       </section>
     </main>

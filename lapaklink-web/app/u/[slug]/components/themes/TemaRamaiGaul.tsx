@@ -11,7 +11,7 @@ export default function TemaRamaiGaul({ palette, brand, navigation, actions, her
       <section style={chapterStyle} id="informasi" data-profile-section className="ll-screen ll-screen-information ll-playful-content">
         <div className="ll-playful-section-tag">INFO / 01</div><Reveal motion={revealMotion} className="ll-playful-title"><h2>FAKTA<br />CEPAT!</h2><p>{content.businessName}</p></Reveal>
         <div className="ll-playful-bento ll-playful-facts">{facts.map((fact, index) => <Reveal key={fact.label} motion={revealMotion} delay={index * 0.06} className={`playful-fact-${index + 1}`}><article><small>{fact.label}</small><h3>{fact.value}</h3><p>{fact.detail}</p>{fact.href && <a href={fact.href} target="_blank" rel="noreferrer">Buka peta ↗</a>}</article></Reveal>)}
-          <Reveal motion={revealMotion} className="playful-about"><article><small>TENTANG USAHA</small><h3>Yuk, kenalan!</h3><p>{content.description || 'Usaha lokal dengan cerita yang layak dikenal.'}</p></article></Reveal>
+          <Reveal motion={revealMotion} className="playful-about"><article><small>TENTANG USAHA</small><h3>Yuk, kenalan!</h3><p>{content.informationSummary}</p></article></Reveal>
         </div>
       </section>
       <section style={chapterStyle} id="galeri" data-profile-section className="ll-screen ll-screen-gallery ll-playful-gallery">
@@ -21,6 +21,7 @@ export default function TemaRamaiGaul({ palette, brand, navigation, actions, her
       <section style={chapterStyle} id="video" data-profile-section className="ll-screen ll-screen-video ll-playful-media">
         <span className="ll-playful-corner">PLAY</span><Reveal motion={revealMotion} className="ll-playful-video-title"><small>VIDEO / 03</small><h2>PUTAR CERITANYA!</h2></Reveal>
         <Reveal motion={revealMotion} className="ll-playful-video-frame"><VideoPlayer content={content} title={`Video ${content.businessName}`} /><span className="ll-video-sticker">WOW!</span></Reveal>
+        <Reveal motion={revealMotion} className="ll-playful-video-copy"><p>{content.videoSummary}</p></Reveal>
         {content.waLink && <a className="ll-primary" href={content.waLink}>Chat sekarang ↗</a>}
       </section>
     </main>

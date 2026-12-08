@@ -13,14 +13,14 @@ export default function TemaHangat({ palette, brand, navigation, actions, hero, 
         <div className="ll-warm-facts">
           {facts.map((fact, index) => <Reveal key={fact.label} motion={revealMotion} delay={index * 0.1} className={`warm-fact warm-fact-${index + 1}`}><article><span>{fact.icon}</span><div><small>{fact.label}</small><h3>{fact.value}</h3><p>{fact.detail}</p>{fact.href && <a href={fact.href} target="_blank" rel="noreferrer">Buka peta ↗</a>}</div></article></Reveal>)}
         </div>
-        <Reveal motion={revealMotion} className="ll-warm-story"><p className="ll-eyebrow"><span>SEBUAH CERITA</span><i /></p><h2>{content.businessName}</h2><p>{content.description || 'Dibuat dengan perhatian, untuk pelanggan dan lingkungan sekitar.'}</p>{content.waLink && <a className="ll-primary" href={content.waLink}>Tanya langsung</a>}</Reveal>
+        <Reveal motion={revealMotion} className="ll-warm-story"><p className="ll-eyebrow"><span>SEBUAH CERITA</span><i /></p><h2>{content.businessName}</h2><p>{content.informationSummary}</p>{content.waLink && <a className="ll-primary" href={content.waLink}>Tanya langsung</a>}</Reveal>
       </section>
       <section style={chapterStyle} id="galeri" data-profile-section className="ll-screen ll-screen-gallery ll-warm-overlap">
         <Reveal motion={revealMotion} className="ll-section-title"><div><p className="ll-eyebrow"><span>CATATAN VISUAL / 02</span><i /></p><h2>Potongan cerita usaha.</h2></div></Reveal>
         <div className="ll-warm-photo-stack">{content.photos.map((photo, index) => <Reveal key={`${photo}-${index}`} motion={revealMotion} delay={index * 0.08} className={`warm-photo-${index + 1}`}><PhotoTile content={content} photo={photo} index={index} onPhotoClick={onPhotoClick} /></Reveal>)}</div>
       </section>
       <section style={chapterStyle} id="video" data-profile-section className="ll-screen ll-screen-video ll-warm-video">
-        <Reveal motion={revealMotion} className="ll-warm-video-copy"><p className="ll-eyebrow"><span>VIDEO USAHA / 03</span><i /></p><h2>Hangatnya cerita, nyata terasa.</h2><p>{content.description || 'Kenali layanan dan produk kami melalui cerita singkat.'}</p></Reveal>
+        <Reveal motion={revealMotion} className="ll-warm-video-copy"><p className="ll-eyebrow"><span>VIDEO USAHA / 03</span><i /></p><h2>Hangatnya cerita, nyata terasa.</h2><p>{content.videoSummary}</p></Reveal>
         <div className="ll-warm-film"><Reveal motion={revealMotion}><VideoPlayer content={content} title={`Video ${content.businessName}`} /></Reveal><aside><small>JAM LAYANAN</small><p>{content.operatingHours || 'Hubungi pemilik untuk jadwal.'}</p>{content.waLink && <a className="ll-primary" href={content.waLink}>Hubungi usaha</a>}</aside></div>
       </section>
     </main>

@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { notFound } from 'next/navigation';
+import { enrichProfileText } from '@/lib/ai-profile-service';
 import BusinessProfileClient, { type BusinessProfileData } from './BusinessProfileClient';
 import './layouts/profile-shared.css';
 import './layouts/tema-standar/tema-standar.css';
@@ -16,8 +17,9 @@ interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
-type BusinessProfileWithPhotos = Omit<BusinessProfileData, 'photo_urls'> & {
+type BusinessProfileWithPhotos = Omit<BusinessProfileData, 'photo_urls' | 'video_url'> & {
   photo_urls: string[];
+  video_url: string | null;
 };
 
 function getSupabaseClient() {
@@ -85,12 +87,34 @@ async function BusinessProfileLoader({ params }: PageProps) {
     notFound();
   }
 
-  const normalizedBusiness: BusinessProfileWithPhotos = {
-    ...(data as Omit<BusinessProfileData, 'photo_urls'>),
-    photo_urls: parsePhotoUrls((data as { photo_urls?: unknown }).photo_urls),
+  const rawBusiness = data as Partial<BusinessProfileData> & {
+    photo_urls?: unknown;
+    video_url?: unknown;
   };
+  const normalizedBusiness: BusinessProfileWithPhotos = {
+    ...(data as BusinessProfileData),
+    business_type: rawBusiness.business_type ?? '',
+    business_name: rawBusiness.business_name ?? '',
+    description: rawBusiness.description ?? '',
+    address: rawBusiness.address ?? '',
+    operating_hours: rawBusiness.operating_hours ?? '',
+    price_range: rawBusiness.price_range ?? '',
+    video_url: typeof rawBusiness.video_url === 'string' ? rawBusiness.video_url : null,
+    photo_urls: parsePhotoUrls(rawBusiness.photo_urls),
+  };
+  const profileText = await enrichProfileText({
+    businessName: normalizedBusiness.business_name ?? '',
+    businessType: normalizedBusiness.business_type ?? '',
+    description: normalizedBusiness.description ?? '',
+    address: normalizedBusiness.address ?? '',
+    location: normalizedBusiness.location || '',
+    operatingHours: normalizedBusiness.operating_hours ?? '',
+    priceRange: normalizedBusiness.price_range ?? '',
+    photoCount: normalizedBusiness.photo_urls.length,
+    hasVideo: Boolean(normalizedBusiness.video_url),
+  });
 
-  return <BusinessProfileClient business={normalizedBusiness} />;
+  return <BusinessProfileClient business={normalizedBusiness} profileText={profileText} />;
 }
 
 export default function BusinessProfilePage({ params }: PageProps) {

@@ -50,7 +50,7 @@ export function PhotoTile({
       <img src={photo} alt={`${content.businessName} - foto ${index + 1}`} loading="lazy" />
       <span className="ll-photo-caption">
         <b>{content.isProduct ? content.priceRange || 'Tanya harga' : `FOTO 0${index + 1}`}</b>
-        <small>{content.isProduct ? 'DETAIL PRODUK' : 'LIHAT FOTO'}</small>
+        <small>{content.photoCaptions[index] || (content.isProduct ? 'DETAIL PRODUK' : 'LIHAT FOTO')}</small>
       </span>
     </button>
   );

@@ -16,7 +16,7 @@ export default function TemaStandar({ palette, brand, navigation, actions, hero,
           <Reveal motion={revealMotion} className="ll-section-intro">
             <p className="ll-eyebrow"><span>PROFIL TEKNIS / 01</span><i /></p>
             <h2>Fakta usaha,<br />tersusun presisi.</h2>
-            <p>Informasi utama untuk merencanakan kunjungan atau pemesanan.</p>
+            <p>{content.informationSummary}</p>
           </Reveal>
           <div className="ll-facts">
             {facts.map((fact, index) => <Reveal key={fact.label} motion={revealMotion} delay={index * 0.08}>
@@ -35,7 +35,7 @@ export default function TemaStandar({ palette, brand, navigation, actions, hero,
         <Reveal motion={revealMotion} className="ll-section-title"><div><p className="ll-eyebrow"><span>DOKUMENTASI / 03</span><i /></p><h2>Cerita dalam gambar bergerak.</h2></div></Reveal>
         <div className="ll-video-content">
           <Reveal motion={revealMotion} className="ll-standard-player"><VideoPlayer content={content} title={`Video ${content.businessName}`} /></Reveal>
-          <Reveal motion={revealMotion} className="ll-video-summary"><small>RINGKASAN USAHA</small><h3>{content.businessName}</h3><p>{content.description || 'Informasi usaha lokal untuk kebutuhan Anda.'}</p><a className="ll-primary" href={content.waLink || '#informasi'}>{content.waLink ? 'Hubungi via WhatsApp' : 'Lihat informasi'}</a></Reveal>
+          <Reveal motion={revealMotion} className="ll-video-summary"><small>RINGKASAN USAHA</small><h3>{content.businessName}</h3><p>{content.videoSummary}</p><a className="ll-primary" href={content.waLink || '#informasi'}>{content.waLink ? 'Hubungi via WhatsApp' : 'Lihat informasi'}</a></Reveal>
         </div>
       </section>
     </main>
