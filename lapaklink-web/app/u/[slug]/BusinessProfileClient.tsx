@@ -90,6 +90,7 @@ export default function BusinessProfileClient({ business }: { business: Business
   const [darkMode, setDarkMode] = useState(false);
   const [navPill, setNavPill] = useState({ left: 0, width: 0 });
   const navRef = useRef<HTMLElement>(null);
+  const previousTheme = useRef({ layout, color });
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -121,21 +122,48 @@ export default function BusinessProfileClient({ business }: { business: Business
   }, [layout, color, preferencesReady, business.slug]);
 
   useEffect(() => {
+    if (!preferencesReady) return;
+    const previous = previousTheme.current;
+    previousTheme.current = { layout, color };
+    if (previous.layout === layout && previous.color === color) return;
+
+    const site = document.querySelector('.ll-site');
+    site?.classList.remove('is-theme-transitioning');
+    // Restart the short cross-fade when the visitor changes layout or palette.
+    requestAnimationFrame(() => site?.classList.add('is-theme-transitioning'));
+    const timeout = window.setTimeout(() => site?.classList.remove('is-theme-transitioning'), 820);
+    return () => window.clearTimeout(timeout);
+  }, [layout, color, preferencesReady]);
+
+  useEffect(() => {
     const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-profile-section]'));
     const observer = new IntersectionObserver((entries) => {
       const current = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
       if (current) setActiveSection((current.target as HTMLElement).id);
     }, { threshold: [0.25, 0.5, 0.75] });
     sections.forEach((section) => observer.observe(section));
+    const revealItems = Array.from(document.querySelectorAll<HTMLElement>([
+      '[data-reveal]',
+      '.ll-section-intro',
+      '.ll-section-title',
+      '.ll-facts article',
+      '.ll-info-note',
+      '.ll-gallery-grid > button',
+      '.ll-video-frame',
+      '.ll-promise-grid article',
+      '.ll-contact-band > *',
+    ].join(',')));
     const revealObserver = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
           entry.target.classList.add('is-visible');
-          revealObserver.unobserve(entry.target);
+        } else if (entry.boundingClientRect.top < 0) {
+          // Reset after an item leaves above the viewport so it animates again on the next pass.
+          entry.target.classList.remove('is-visible');
         }
       });
     }, { threshold: 0.12 });
-    document.querySelectorAll<HTMLElement>('[data-reveal]').forEach((element) => revealObserver.observe(element));
+    revealItems.forEach((element) => revealObserver.observe(element));
     return () => { observer.disconnect(); revealObserver.disconnect(); };
   }, [layout]);
 
@@ -203,7 +231,24 @@ export default function BusinessProfileClient({ business }: { business: Business
     } catch { /* clipboard may be unavailable in an insecure context */ }
   };
 
-  const nav = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const nav = (id: string) => {
+    const target = document.getElementById(id);
+    if (!target) return;
+    target.classList.remove('is-nav-arrival');
+    let arrivalTimer = 0;
+    const animateArrival = () => {
+      window.removeEventListener('scroll', onScroll);
+      target.classList.add('is-nav-arrival');
+      window.setTimeout(() => target.classList.remove('is-nav-arrival'), 1100);
+    };
+    const onScroll = () => {
+      window.clearTimeout(arrivalTimer);
+      arrivalTimer = window.setTimeout(animateArrival, 160);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    arrivalTimer = window.setTimeout(animateArrival, 220);
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
     <div className="ll-site" data-layout={layout} data-mode={darkMode ? 'dark' : 'light'} data-legacy-theme={legacyTheme} style={cssVars}>
