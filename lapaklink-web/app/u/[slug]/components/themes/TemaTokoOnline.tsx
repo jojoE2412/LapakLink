@@ -5,7 +5,6 @@ export default function TemaTokoOnline({ palette, brand, navigation, actions, he
   const chapterStyle = { backgroundColor: palette.canvasBg, color: palette.textMain };
   const facts = getProfileFacts(content);
   return <div className="ll-theme-shell ll-shell-shop" data-theme-shell="shop">
-    <div className="ll-shop-topline">PROFIL USAHA LOKAL <span>·</span> HUBUNGI PEMILIK LANGSUNG</div>
     <header className="ll-header ll-header-shop"><div className="ll-shop-brand-row"><div className="ll-shell-brand">{brand}</div><div className="ll-header-actions ll-shell-actions">{actions}</div></div><div className="ll-shop-navigation">{navigation}</div></header>
     <main className="ll-main ll-main-shop">
       <section style={chapterStyle} id="profil" data-profile-section className="ll-screen ll-screen-profile ll-shop-banner">{hero}<div className="ll-shop-hero-actions">{content.waLink && <a className="ll-primary" href={content.waLink}>Pesan via WhatsApp</a>}<button type="button" onClick={() => onNavigate('galeri')}>Lihat katalog ↓</button></div></section>

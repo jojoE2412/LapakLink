@@ -146,6 +146,26 @@
   margin-inline: auto;
 }
 
+.ll-site .ll-main section.ll-screen :where(h1, h2, h3) {
+  margin-block: 0;
+  line-height: 1.12;
+  color: var(--ll-text-main);
+}
+
+.ll-site .ll-main section.ll-screen h2 {
+  font-size: clamp(1.9rem, 4vw, 3.5rem);
+  letter-spacing: -.04em;
+}
+
+.ll-site .ll-main section.ll-screen h3 {
+  font-size: clamp(1.05rem, 1.8vw, 1.4rem);
+  letter-spacing: -.02em;
+}
+
+.ll-site .ll-main section.ll-screen :where(p, small) {
+  line-height: 1.65;
+}
+
 .ll-site .ll-screen-profile .ll-hero { margin:0; }
 .ll-site .ll-screen-profile .ll-hero {
   border-color:var(--ll-border-color)!important;
@@ -161,6 +181,14 @@
 .ll-site[data-layout="tema-ramai-gaul"] .ll-header-playful :where(.ll-brand, .ll-header-actions a, .ll-header-actions button) { color:var(--ll-accent-text)!important; }
 .ll-site .ll-screen :where(h1, h2, h3, strong, b) {
   color: var(--ll-text-main);
+}
+
+.ll-site .ll-screen-profile .ll-hero :where(h1, h2, h3, strong, b) {
+  color: var(--ll-text-main)!important;
+}
+
+.ll-site .ll-screen-profile .ll-hero :where(.ll-overline, .ll-description, .ll-trustline, .ll-eyebrow, .ll-aside-caption small) {
+  color: var(--ll-text-muted)!important;
 }
 
 .ll-site .ll-screen :where(p, small, i, .ll-eyebrow) {
@@ -315,8 +343,8 @@
 .ll-site .ll-customizer { z-index:51; }
 
 @media (min-width: 761px) and (max-width: 900px) {
-  .ll-site[data-layout="tema-toko-online"] .ll-shop-navigation { overflow-x:auto;overflow-y:hidden;scrollbar-width:none; }
-  .ll-site[data-layout="tema-toko-online"] .ll-shop-navigation .ll-nav { width:max-content;max-width:none;flex:none; }
+  .ll-site[data-layout="tema-toko-online"] .ll-shop-navigation { overflow:visible; }
+  .ll-site[data-layout="tema-toko-online"] .ll-shop-navigation .ll-nav { width:100%;max-width:100%;flex:1 1 auto;flex-wrap:wrap; }
 }
 
 @media (max-width: 900px) {
@@ -329,6 +357,7 @@
   .ll-site .ll-main section.ll-screen { min-height:100dvh;padding:32px 16px; }
   .ll-site .ll-facts,.ll-site .ll-elegant-facts,.ll-site .ll-natural-facts,.ll-site .ll-shop-order-grid,.ll-site .ll-grid-facts { grid-template-columns:minmax(0,1fr); }
   .ll-site .ll-photo-grid,.ll-site .ll-gallery-grid,.ll-site .ll-shop-product-grid,.ll-site .ll-grid-photo-table { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .ll-site[data-layout="tema-toko-online"] .ll-shop-navigation .ll-nav { justify-content:flex-start; }
 }
 
 @media (max-width: 480px) {
