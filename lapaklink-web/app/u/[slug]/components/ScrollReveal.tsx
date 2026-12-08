@@ -1,5 +1,7 @@
 "use client";
 
+'use client';
+
 import { motion } from 'framer-motion';
 import { forwardRef, type ReactNode } from 'react';
 

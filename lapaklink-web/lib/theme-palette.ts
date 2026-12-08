@@ -77,7 +77,7 @@ export const THEME_PALETTE: Record<DominantColorKey, ColorSpec> = {
     textMain: '#FFF7ED',
     textMuted: '#FED7AA',
     accentBg: '#EA580C',
-    accentText: '#FFFFFF',
+    accentText: '#0F172A',
   },
   monochrome: {
     canvasBg: '#FFFFFF',

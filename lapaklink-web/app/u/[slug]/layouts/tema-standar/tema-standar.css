@@ -7,3 +7,12 @@
 .ll-layout-standar-glow { position:absolute;top:-9rem;right:-7rem;width:25rem;aspect-ratio:1;border:1px solid #ffffff28;border-radius:50%;box-shadow:inset 0 0 0 30px #ffffff08,inset 0 0 0 31px #ffffff18,inset 0 0 0 74px #ffffff04,inset 0 0 0 75px #ffffff18;pointer-events:none; }
 .ll-layout-standar-hero .ll-hero-copy { position:relative;z-index:2; }
 @media(max-width:640px) { .ll-layout-standar-hero { min-height:0;grid-template-columns:1fr;padding-bottom:54px; }.ll-layout-standar-hero .ll-hero-aside { justify-self:center;width:min(100%,330px); }.ll-layout-standar-hero .ll-cover-photo,.ll-layout-standar-hero .ll-cover-monogram { aspect-ratio:1.15/1;border-radius:22px; } }
+
+.ll-site[data-layout="tema-standar"] .ll-header-floating { width:min(1420px,calc(100% - 32px));margin:12px auto 0;border:1px solid var(--ll-border-color);border-radius:999px;background:color-mix(in srgb,var(--ll-surface-bg) 86%,transparent);backdrop-filter:blur(16px); }
+.ll-site[data-layout="tema-standar"] .ll-standard-information .ll-information { grid-template-columns:minmax(210px,.7fr) minmax(0,1.3fr);gap:clamp(20px,4vw,48px);padding:clamp(20px,4vw,48px);border:1px solid var(--ll-border-color);border-top:4px solid var(--ll-accent-bg);border-radius:4px;background:var(--ll-surface-bg); }
+.ll-site[data-layout="tema-standar"] .ll-standard-information .ll-facts article { min-height:150px;padding:18px;border:1px solid var(--ll-border-color);border-radius:3px;background:var(--ll-surface-alt); }
+.ll-site[data-layout="tema-standar"] .ll-standard-gallery .ll-photo-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.ll-site[data-layout="tema-standar"] .ll-standard-video .ll-video-content { display:grid;grid-template-columns:minmax(0,1.5fr) minmax(220px,.7fr);align-items:center;gap:28px; }
+.ll-site[data-layout="tema-standar"] .ll-standard-player { width:100%;max-width:100%; }
+.ll-site[data-layout="tema-standar"] .ll-footer-standard { border-top:1px solid var(--ll-border-color); }
+@media(max-width:760px) { .ll-site[data-layout="tema-standar"] .ll-standard-information .ll-information,.ll-site[data-layout="tema-standar"] .ll-standard-video .ll-video-content { grid-template-columns:minmax(0,1fr); }.ll-site[data-layout="tema-standar"] .ll-standard-gallery .ll-photo-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }

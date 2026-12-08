@@ -4,3 +4,30 @@
 .ll-layout-toko-online-hero .ll-hero-aside { grid-column:2;grid-row:1; }.ll-layout-toko-online-hero .ll-cover-photo,.ll-layout-toko-online-hero .ll-cover-monogram { aspect-ratio:1;border-radius:26px; }.ll-layout-toko-online-hero .ll-hero-copy { grid-column:1;grid-row:1; }.ll-layout-toko-online-hero .ll-hero-copy h1 { font-size:clamp(46px,6.6vw,82px); }.ll-layout-toko-online-hero .ll-aside-caption { background:#0f172ab8; }
 .ll-layout-toko-online-shopLabel { position:absolute;top:31px;left:clamp(30px,6vw,80px);color:var(--ll-accent);font-size:8px;font-weight:900;letter-spacing:.2em; }.ll-layout-toko-online-quickStats { position:absolute;right:clamp(25px,6vw,78px);bottom:18px;left:clamp(25px,6vw,78px);display:flex;gap:clamp(13px,4vw,48px);color:#ffffffb8;font-size:9px; }.ll-layout-toko-online-quickStats span { display:flex;align-items:center;gap:7px; }.ll-layout-toko-online-quickStats b { color:var(--ll-accent);font-size:15px; }
 @media(max-width:640px) { .ll-site[data-layout="tema-toko-online"] .ll-facts { grid-template-columns:1fr; }.ll-layout-toko-online-hero { min-height:0;grid-template-columns:1fr;padding:66px 20px 70px; }.ll-layout-toko-online-hero .ll-hero-aside,.ll-layout-toko-online-hero .ll-hero-copy { grid-column:1;grid-row:auto; }.ll-layout-toko-online-hero .ll-hero-aside { width:min(100%,330px); }.ll-layout-toko-online-hero .ll-cover-photo,.ll-layout-toko-online-hero .ll-cover-monogram { aspect-ratio:1; }.ll-layout-toko-online-quickStats { right:20px;left:20px;justify-content:space-between;gap:8px;font-size:7px; }.ll-layout-toko-online-shopLabel { top:22px;left:20px;font-size:7px; } }
+
+.ll-site[data-layout="tema-toko-online"] .ll-shop-topline { min-height:34px;background:var(--ll-surface-alt);color:var(--ll-text-main);text-align:center; }
+.ll-site[data-layout="tema-toko-online"] .ll-header-shop { display:block;background:var(--ll-surface-bg); }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-brand-row,.ll-site[data-layout="tema-toko-online"] .ll-shop-navigation { display:flex;align-items:center;justify-content:space-between;gap:18px; }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-navigation { margin-top:10px;padding-top:10px;border-top:1px solid var(--ll-border-color); }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-navigation .ll-nav { justify-content:flex-start; }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-banner { align-items:center;background:linear-gradient(130deg,var(--ll-canvas-bg),var(--ll-surface-alt)); }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-hero-actions { display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:12px; }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-hero-actions button { padding:10px 16px;border:1px solid var(--ll-border-color);border-radius:999px;background:var(--ll-surface-bg);color:var(--ll-text-main); }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-info { background:var(--ll-surface-bg); }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-heading { text-align:center; }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-order-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-order-grid article { min-height:180px;padding:22px;border:1px solid var(--ll-border-color);border-radius:12px;background:var(--ll-surface-alt); }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-shortcuts { display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:20px; }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-shortcuts button { padding:12px 16px;border:1px solid var(--ll-border-color);border-radius:999px;background:var(--ll-surface-bg);color:var(--ll-text-main); }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-catalog-title { display:grid;grid-template-columns:auto 1fr;align-items:end;gap:12px; }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-catalog-title h2 { margin:0; }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-catalog-title i { height:1px;background:var(--ll-border-color); }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-badges { display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 22px; }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-badges span { padding:8px 12px;border:1px solid var(--ll-border-color);border-radius:999px;background:var(--ll-surface-bg);color:var(--ll-text-main); }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-product-grid { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px; }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-product-grid .ll-photo-tile { border-radius:12px; }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-media { background:var(--ll-surface-alt); }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-video-grid { display:grid;grid-template-columns:minmax(0,1.4fr) minmax(200px,.6fr);align-items:center;gap:24px; }
+.ll-site[data-layout="tema-toko-online"] .ll-shop-video-grid aside { display:grid;gap:14px;padding:24px;border:1px solid var(--ll-border-color);border-radius:14px;background:var(--ll-surface-bg); }
+.ll-site[data-layout="tema-toko-online"] .ll-footer-shop { background:var(--ll-surface-bg); }
+@media(max-width:760px) { .ll-site[data-layout="tema-toko-online"] .ll-shop-product-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }.ll-site[data-layout="tema-toko-online"] .ll-shop-order-grid,.ll-site[data-layout="tema-toko-online"] .ll-shop-video-grid { grid-template-columns:minmax(0,1fr); }.ll-site[data-layout="tema-toko-online"] .ll-shop-navigation { overflow-x:auto; } }

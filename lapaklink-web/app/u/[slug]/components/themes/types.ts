@@ -1,5 +1,28 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import type { ColorSpec } from '@/lib/theme-palette';
+
+export interface ProfileFact {
+  label: string;
+  value: string;
+  detail: string;
+  href?: string;
+  icon: string;
+}
+
+export interface ProfileTemplateData {
+  businessName: string;
+  description: string;
+  address: string;
+  operatingHours: string;
+  priceRange: string;
+  mapsUrl: string | null;
+  isProduct: boolean;
+  photos: string[];
+  videoUrl: string | null;
+  videoEmbed: string | null;
+  waLink: string | null;
+  isOpen: boolean | null;
+}
 
 export interface ThemeShellProps {
   palette: ColorSpec;
@@ -7,11 +30,14 @@ export interface ThemeShellProps {
   navigation: ReactNode;
   actions: ReactNode;
   hero: ReactNode;
-  category: ReactNode;
-  information: ReactNode;
-  promises: ReactNode;
-  gallery: ReactNode;
-  video: ReactNode;
-  contact: ReactNode;
-  footer: ReactNode;
+  content: ProfileTemplateData;
+  onPhotoClick: (photo: string) => void;
+  onNavigate: (section: string) => void;
+  onGalleryScroll: (direction: -1 | 1) => void;
+  galleryRailRef: RefObject<HTMLDivElement | null>;
+  revealMotion: {
+    distance: number;
+    duration: number;
+    ease: [number, number, number, number];
+  };
 }
