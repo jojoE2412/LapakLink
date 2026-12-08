@@ -536,6 +536,11 @@
 }
 
 /* Shared layout safety: prevent flex/grid children from collapsing around long business data. */
+.ll-fact-reveal { min-width: 0; height: 100%; }
+.ll-fact-reveal article { height: 100%; }
+.ll-gallery-grid-inner { display: inherit; width: 100%; min-width: 0; grid-template-columns: inherit; grid-auto-rows: inherit; gap: inherit; overflow: inherit; }
+.ll-gallery-grid-inner button { min-width: 0; max-width: 100%; }
+.ll-gallery-grid-inner { scroll-snap-type: inherit; }
 .ll-site,
 .ll-site * { min-width:0; }
 .ll-site { width:100%;max-width:100%;overflow-x:clip;color:var(--ll-ink); }

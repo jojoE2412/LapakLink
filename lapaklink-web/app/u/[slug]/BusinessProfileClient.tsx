@@ -17,6 +17,7 @@ import ShellNatural from './components/themes/TemaNatural';
 import ShellTokoOnline from './components/themes/TemaTokoOnline';
 import ShellRamaiGaul from './components/themes/TemaRamaiGaul';
 import ShellRapiGrid from './components/themes/TemaRapiGrid';
+import ScrollReveal from './components/ScrollReveal';
 
 export interface BusinessProfileData {
   id: string | number;
@@ -309,10 +310,79 @@ export default function BusinessProfileClient({ business }: { business: Business
   const actions = <>{layout === 'tema-rapi-grid' && <span className={`ll-open-status ${isOpen === true ? 'is-open' : isOpen === false ? 'is-closed' : ''}`}>{isOpen === true ? 'BUKA SEKARANG' : isOpen === false ? 'SEDANG TUTUP' : 'JAM OPERASIONAL'}</span>}{layout === 'tema-toko-online' && <div className="ll-shop-search"><input value={shopSearch} onChange={(event) => setShopSearch(event.target.value)} placeholder="Cari profil, harga, lokasi..." aria-label="Cari informasi profil" />{searchMatches.length > 0 && <div className="ll-shop-search-results">{searchMatches.map((match) => <button key={match.section} type="button" onClick={() => { nav(match.section); setShopSearch(''); }}>{match.title}</button>)}</div>}</div>}<button className="ll-mode-toggle" type="button" onClick={() => setDarkMode((value) => !value)} aria-label={darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}>{darkMode ? 'Mode terang' : 'Mode gelap'}</button>{business.maps_url && <a href={business.maps_url} target="_blank" rel="noreferrer">Lihat lokasi</a>}<button type="button" onClick={copyLink}>{copied ? 'Tersalin' : 'Salin link'}</button></>;
   const hero = <HeroLayout {...heroProps} />;
   const category = layout === 'tema-toko-online' ? <nav className="ll-category-strip" aria-label="Akses cepat"><button type="button" onClick={() => nav('galeri')}><span>01</span><b>{isProduct ? 'Katalog' : 'Portofolio'}</b></button><button type="button" onClick={() => nav('informasi')}><span>02</span><b>Kisaran harga</b></button><button type="button" onClick={() => nav('informasi')}><span>03</span><b>Jam layanan</b></button><button type="button" onClick={() => nav('informasi')}><span>04</span><b>Lokasi usaha</b></button></nav> : null;
-  const information = <div className="ll-information"><div className="ll-section-intro" data-reveal><p className="ll-eyebrow"><span>INFORMASI USAHA</span><i />01</p><h2>Hal penting,<br /><em>langsung terlihat.</em></h2><p>Rencanakan kunjungan atau hubungi pemilik usaha dengan informasi berikut.</p></div><div className="ll-facts">{[<><small>{isProduct ? 'KISARAN HARGA' : 'KISARAN TARIF'}</small><strong>{business.price_range || 'Hubungi pemilik'}</strong><i>Harga dapat dikonfirmasi melalui WhatsApp</i></>,<><small>{isProduct ? 'JAM OPERASIONAL' : 'JADWAL LAYANAN'}</small><strong>{business.operating_hours || 'Hubungi pemilik'}</strong><i>Silakan pastikan jadwal sebelum berkunjung</i></>,<><small>ALAMAT / AREA LAYANAN</small><strong>{address || 'Informasi lokasi tersedia melalui pemilik'}</strong>{business.maps_url ? <a href={business.maps_url} target="_blank" rel="noreferrer">Buka Google Maps</a> : <i>Hubungi untuk detail lokasi</i>}</>].map((content, index) => <article key={index} data-reveal><span className="ll-fact-icon">0{index + 1}</span>{content}</article>)}</div><div className="ll-info-note" data-reveal><span>INFO</span><p><b>Butuh bantuan lebih lanjut?</b> Pemilik usaha siap membantu menjawab pertanyaan dan kebutuhan Anda.</p>{waLink && <a href={waLink} target="_blank" rel="noreferrer">Hubungi usaha</a>}</div></div>;
+  const information = (
+    <div className="ll-information">
+      <ScrollReveal className="ll-section-intro" delay={0}>
+        <p className="ll-eyebrow"><span>INFORMASI USAHA</span><i />01</p>
+        <h2>Hal penting,<br /><em>langsung terlihat.</em></h2>
+        <p>Rencanakan kunjungan atau hubungi pemilik usaha dengan informasi berikut.</p>
+      </ScrollReveal>
+      <div className="ll-facts">
+        {[
+          <><small>{isProduct ? 'KISARAN HARGA' : 'KISARAN TARIF'}</small><strong>{business.price_range || 'Hubungi pemilik'}</strong><i>Harga dapat dikonfirmasi melalui WhatsApp</i></>,
+          <><small>{isProduct ? 'JAM OPERASIONAL' : 'JADWAL LAYANAN'}</small><strong>{business.operating_hours || 'Hubungi pemilik'}</strong><i>Silakan pastikan jadwal sebelum berkunjung</i></>,
+          <><small>ALAMAT / AREA LAYANAN</small><strong>{address || 'Informasi lokasi tersedia melalui pemilik'}</strong>{business.maps_url ? <a href={business.maps_url} target="_blank" rel="noreferrer">Buka Google Maps</a> : <i>Hubungi untuk detail lokasi</i>}</>,
+        ].map((content, index) => (
+          <ScrollReveal className="ll-fact-reveal" delay={0.08 * (index + 1)} key={index}>
+            <article data-reveal><span className="ll-fact-icon">0{index + 1}</span>{content}</article>
+          </ScrollReveal>
+        ))}
+      </div>
+      <ScrollReveal className="ll-info-note" delay={0.24}>
+        <span>INFO</span>
+        <p><b>Butuh bantuan lebih lanjut?</b> Pemilik usaha siap membantu menjawab pertanyaan dan kebutuhan Anda.</p>
+        {waLink && <a href={waLink} target="_blank" rel="noreferrer">Hubungi usaha</a>}
+      </ScrollReveal>
+    </div>
+  );
   const promises = layout === 'tema-rapi-grid' ? <section className="ll-promises" id="keunggulan"><div className="ll-section-title" data-reveal><div><p className="ll-eyebrow"><span>JANJI KAMI</span><i />04</p><h2>Keunggulan kami.</h2><p>Layanan yang jelas, mudah dijangkau, dan langsung dari pemilik usaha.</p></div></div><div className="ll-promise-grid"><article data-reveal><span>01</span><h3>Kontak langsung</h3><p>Hubungi pemilik usaha melalui WhatsApp.</p></article><article data-reveal><span>02</span><h3>Informasi terbuka</h3><p>Kisaran harga, jam, dan lokasi ditampilkan dengan jelas.</p></article><article data-reveal><span>03</span><h3>Profil terkurasi</h3><p>Foto dan cerita usaha tersedia dalam satu halaman.</p></article></div></section> : null;
-  const gallery = <section id="galeri" data-profile-section className="ll-gallery"><div className="ll-section-title" data-reveal><div><p className="ll-eyebrow"><span>{layout === 'tema-toko-online' ? 'KATALOG USAHA' : 'CATATAN VISUAL'}</span><i />02</p><h2>{isProduct ? 'Pilihan yang menarik perhatian.' : 'Hasil kerja, dengan cerita.'}</h2><p>{photos.length ? 'Ketuk foto untuk melihat detail lebih dekat.' : 'Foto portofolio belum ditambahkan.'}</p></div><span className="ll-count">{String(photos.length).padStart(2, '0')} <small>FOTO</small></span></div>{layout === 'tema-natural' && photos.length > 1 && <div className="ll-gallery-controls"><button type="button" onClick={() => scrollGallery(-1)} aria-label="Foto sebelumnya">&lt;</button><button type="button" onClick={() => scrollGallery(1)} aria-label="Foto berikutnya">&gt;</button></div>}<div className={`ll-gallery-grid count-${photos.length}`} ref={galleryRailRef}>{galleryItems.map(({ url: photo, index }) => <button key={`${photo}-${index}`} data-reveal type="button" onClick={() => setSelectedPhoto(photo)} aria-label={`Perbesar foto ${index + 1}`}><img src={photo} alt={`${business.business_name} - portofolio ${index + 1}`} loading="lazy" /><span className={layout === 'tema-toko-online' ? 'll-gallery-caption is-shop' : 'll-gallery-caption'}>{layout === 'tema-toko-online' && <strong className="ll-product-price">{business.price_range || 'Tanya harga'}</strong>}<b>{layout === 'tema-toko-online' ? 'Lihat detail' : `Foto 0${index + 1} - Perbesar`}</b></span></button>)}</div></section>;
-  const video = <div className="ll-video"><div className="ll-section-title" data-reveal><div><p className="ll-eyebrow"><span>KENALI LEBIH DEKAT</span><i />03</p><h2>Cerita di balik usaha.</h2><p>Video singkat untuk mengenal produk dan layanan kami.</p></div></div><div className="ll-video-content"><div className="ll-video-frame" data-reveal>{business.video_url ? videoEmbed ? <iframe src={videoEmbed} title={`Video ${business.business_name}`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /> : <video src={business.video_url} controls playsInline /> : <div className="ll-video-empty">Video profil belum ditambahkan</div>}</div><aside className="ll-video-summary" data-reveal><small>CATATAN USAHA</small><h3>{business.business_name}</h3><p>{business.description || 'Kenali lebih dekat produk dan layanan dari usaha lokal ini.'}</p><div><b>Jam layanan</b><span>{business.operating_hours || 'Hubungi pemilik untuk jadwal'}</span></div><div><b>Area usaha</b><span>{address || 'Hubungi pemilik untuk informasi lokasi'}</span></div>{waLink && <a className="ll-primary" href={waLink} target="_blank" rel="noreferrer">Pesan via WhatsApp</a>}</aside></div></div>;
+  const gallery = (
+    <section id="galeri" data-profile-section className="ll-gallery">
+      <ScrollReveal className="ll-section-title" delay={0}>
+        <div><p className="ll-eyebrow"><span>{layout === 'tema-toko-online' ? 'KATALOG USAHA' : 'CATATAN VISUAL'}</span><i />02</p><h2>{isProduct ? 'Pilihan yang menarik perhatian.' : 'Hasil kerja, dengan cerita.'}</h2><p>{photos.length ? 'Ketuk foto untuk melihat detail lebih dekat.' : 'Foto portofolio belum ditambahkan.'}</p></div>
+        <span className="ll-count">{String(photos.length).padStart(2, '0')} <small>FOTO</small></span>
+      </ScrollReveal>
+      {layout === 'tema-natural' && photos.length > 1 && (
+        <div className="ll-gallery-controls">
+          <button type="button" onClick={() => scrollGallery(-1)} aria-label="Foto sebelumnya">&lt;</button>
+          <button type="button" onClick={() => scrollGallery(1)} aria-label="Foto berikutnya">&gt;</button>
+        </div>
+      )}
+      <ScrollReveal className={`ll-gallery-grid count-${photos.length}`} delay={0.08}>
+        <div ref={galleryRailRef} className={`ll-gallery-grid-inner count-${photos.length}`}>
+          {galleryItems.map(({ url: photo, index }) => (
+            <button key={`${photo}-${index}`} data-reveal type="button" onClick={() => setSelectedPhoto(photo)} aria-label={`Perbesar foto ${index + 1}`}>
+              <img src={photo} alt={`${business.business_name} - portofolio ${index + 1}`} loading="lazy" />
+              <span className={layout === 'tema-toko-online' ? 'll-gallery-caption is-shop' : 'll-gallery-caption'}>
+                {layout === 'tema-toko-online' && <strong className="ll-product-price">{business.price_range || 'Tanya harga'}</strong>}
+                <b>{layout === 'tema-toko-online' ? 'Lihat detail' : `Foto 0${index + 1} - Perbesar`}</b>
+              </span>
+            </button>
+          ))}
+        </div>
+      </ScrollReveal>
+    </section>
+  );
+  const video = (
+    <div className="ll-video">
+      <ScrollReveal className="ll-section-title" delay={0}>
+        <div><p className="ll-eyebrow"><span>KENALI LEBIH DEKAT</span><i />03</p><h2>Cerita di balik usaha.</h2><p>Video singkat untuk mengenal produk dan layanan kami.</p></div>
+      </ScrollReveal>
+      <div className="ll-video-content">
+        <ScrollReveal className="ll-video-frame" delay={0.08}>
+          {business.video_url ? videoEmbed ? <iframe src={videoEmbed} title={`Video ${business.business_name}`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /> : <video src={business.video_url} controls playsInline /> : <div className="ll-video-empty">Video profil belum ditambahkan</div>}
+        </ScrollReveal>
+        <ScrollReveal className="ll-video-summary" delay={0.16}>
+          <small>CATATAN USAHA</small>
+          <h3>{business.business_name}</h3>
+          <p>{business.description || 'Kenali lebih dekat produk dan layanan dari usaha lokal ini.'}</p>
+          <div><b>Jam layanan</b><span>{business.operating_hours || 'Hubungi pemilik untuk jadwal'}</span></div>
+          <div><b>Area usaha</b><span>{address || 'Hubungi pemilik untuk informasi lokasi'}</span></div>
+          {waLink && <a className="ll-primary" href={waLink} target="_blank" rel="noreferrer">Pesan via WhatsApp</a>}
+        </ScrollReveal>
+      </div>
+    </div>
+  );
   const contact = <section className="ll-contact-band"><div><small>SIAP TERHUBUNG?</small><h2>Mulai percakapan hari ini.</h2></div>{waLink && <a className="ll-primary" href={waLink} target="_blank" rel="noreferrer">Pesan via WhatsApp </a>}</section>;
   const footer = <footer className="ll-footer"><div className="ll-footer-about">{brand}<p>{business.description || `${business.business_name} menghadirkan produk dan layanan untuk pelanggan.`}</p></div><div className="ll-footer-links"><h3>Jelajahi</h3><button type="button" onClick={() => nav('profil')}>Profil usaha</button><button type="button" onClick={() => nav('informasi')}>Informasi</button>{photos.length > 0 && <button type="button" onClick={() => nav('galeri')}>Galeri</button>}{business.video_url && <button type="button" onClick={() => nav('video')}>Video</button>}</div><div className="ll-footer-hours"><h3>Jam operasional</h3><p>{business.operating_hours || 'Silakan hubungi pemilik usaha untuk jadwal terbaru.'}</p><p>{address}</p></div><div className="ll-footer-contact"><h3>Hubungi usaha</h3>{waLink && <a className="ll-primary" href={waLink} target="_blank" rel="noreferrer">WhatsApp </a>}{business.maps_url && <a href={business.maps_url} target="_blank" rel="noreferrer">Lihat lokasi</a>}<small>© {new Date().getFullYear()} {business.business_name}</small></div></footer>;
 
