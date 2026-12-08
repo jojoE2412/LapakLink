@@ -102,6 +102,10 @@
   color: var(--ll-accent-text)!important;
 }
 
+.ll-site .ll-nav button::after {
+  display: none!important;
+}
+
 .ll-site .ll-header-actions,
 .ll-site .ll-shell-actions {
   display: flex;
