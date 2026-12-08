@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { resolveTheme } from './themes';
 import { getProfileUrl } from '@/lib/url';
 import TemaStandar from './layouts/tema-standar/TemaStandar';
@@ -10,6 +10,13 @@ import TemaNatural from './layouts/tema-natural/TemaNatural';
 import TemaTokoOnline from './layouts/tema-toko-online/TemaTokoOnline';
 import TemaRamaiGaul from './layouts/tema-ramai-gaul/TemaRamaiGaul';
 import TemaRapiGrid from './layouts/tema-rapi-grid/TemaRapiGrid';
+import ShellStandar from './components/themes/TemaStandar';
+import ShellElegan from './components/themes/TemaElegan';
+import ShellHangat from './components/themes/TemaHangat';
+import ShellNatural from './components/themes/TemaNatural';
+import ShellTokoOnline from './components/themes/TemaTokoOnline';
+import ShellRamaiGaul from './components/themes/TemaRamaiGaul';
+import ShellRapiGrid from './components/themes/TemaRapiGrid';
 
 export interface BusinessProfileData {
   id: string | number;
@@ -51,6 +58,45 @@ const COLORS = [
 ] as const;
 type ColorId = (typeof COLORS)[number]['id'];
 
+function getBusinessOpenStatus(hours: string): boolean | null {
+  const text = (hours || '').toLowerCase();
+  if (!text || /tutup|libur|janji temu/i.test(text)) return null;
+  const dayIds: Record<string, number> = { minggu: 0, senin: 1, selasa: 2, rabu: 3, kamis: 4, jumat: 5, sabtu: 6 };
+  const days = Object.keys(dayIds);
+  const range = text.match(/(minggu|senin|selasa|rabu|kamis|jumat|sabtu)\s*(?:-|â€“|sampai)\s*(minggu|senin|selasa|rabu|kamis|jumat|sabtu)/i);
+  const weekday = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long' }).format(new Date()).toLowerCase();
+  const currentDay = dayIds[weekday];
+  if (range && currentDay !== undefined) {
+    const start = dayIds[range[1].toLowerCase()];
+    const end = dayIds[range[2].toLowerCase()];
+    const allowed = start <= end ? days.slice(start, end + 1) : [...days.slice(start), ...days.slice(0, end + 1)];
+    if (!allowed.includes(weekday)) return false;
+  } else if (days.some((day) => new RegExp(`\\b${day}\\b`).test(text)) && !/setiap hari|senin\s*[-â€“]\s*minggu/i.test(text)) {
+    return null;
+  }
+
+  const times = [...text.matchAll(/(\d{1,2})(?:[.:](\d{2}))?\s*(pagi|siang|sore|malam|mlm|am|pm)?/gi)];
+  if (times.length < 2) return null;
+  const toMinutes = (match: RegExpMatchArray) => {
+    let hour = Number(match[1]);
+    const minute = Number(match[2] || 0);
+    const period = (match[3] || '').toLowerCase();
+    if (period === 'pagi' || period === 'am') hour %= 12;
+    else if (['siang', 'sore', 'malam', 'mlm', 'pm'].includes(period)) {
+      hour %= 12;
+      if (period !== 'malam' && period !== 'mlm' || hour !== 0) hour += 12;
+    }
+    if (hour > 23 || minute > 59) return null;
+    return hour * 60 + minute;
+  };
+  const open = toMinutes(times[times.length - 2]);
+  const close = toMinutes(times[times.length - 1]);
+  if (open === null || close === null) return null;
+  const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+  const currentMinutes = Number(clock.find((part) => part.type === 'hour')?.value || 0) * 60 + Number(clock.find((part) => part.type === 'minute')?.value || 0);
+  return close < open ? currentMinutes >= open || currentMinutes < close : currentMinutes >= open && currentMinutes < close;
+}
+
 const validLayout = (value: string | null): value is LayoutId => LAYOUTS.some((item) => item.id === value);
 const validColor = (value: string | null): value is ColorId => COLORS.some((item) => item.id === value);
 
@@ -89,21 +135,35 @@ export default function BusinessProfileClient({ business }: { business: Business
   const [activeSection, setActiveSection] = useState('profil');
   const [darkMode, setDarkMode] = useState(false);
   const [navPill, setNavPill] = useState({ left: 0, width: 0 });
+  const palette = COLORS.find((item) => item.id === color) || COLORS[0];
+  const [shopSearch, setShopSearch] = useState('');
+  const [isOpen, setIsOpen] = useState<boolean | null>(null);
   const navRef = useRef<HTMLElement>(null);
-  const previousTheme = useRef({ layout, color });
+  const galleryRailRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const savedColor = window.localStorage.getItem(`lapaklink:${business.slug}:color`);
-    if (validLayout(params.get('layout'))) setLayout(params.get('layout') as LayoutId);
-    else setLayout(dbThemeToLayout(business.theme));
-    if (validColor(params.get('color'))) setColor(params.get('color') as ColorId);
-    else if (validColor(savedColor)) setColor(savedColor);
-    setPreferencesReady(true);
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      const savedColor = window.localStorage.getItem(`lapaklink:${business.slug}:color`);
+      const savedLayout = window.localStorage.getItem(`lapaklink:${business.slug}:layout`);
+      if (validLayout(params.get('layout'))) setLayout(params.get('layout') as LayoutId);
+      else if (validLayout(savedLayout)) setLayout(savedLayout);
+      if (validColor(params.get('color'))) setColor(params.get('color') as ColorId);
+      else if (validColor(savedColor)) setColor(savedColor);
+      setPreferencesReady(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [business.slug, business.theme]);
 
   useEffect(() => {
-    setDarkMode(window.localStorage.getItem(`lapaklink:${business.slug}:mode`) === 'dark');
+    const previousBackground = document.body.style.background;
+    document.body.style.background = darkMode ? palette.dark : palette.soft;
+    return () => { document.body.style.background = previousBackground; };
+  }, [darkMode, palette.dark, palette.soft]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDarkMode(window.localStorage.getItem(`lapaklink:${business.slug}:mode`) === 'dark'), 0);
+    return () => window.clearTimeout(timer);
   }, [business.slug]);
 
   useEffect(() => {
@@ -122,52 +182,28 @@ export default function BusinessProfileClient({ business }: { business: Business
   }, [layout, color, preferencesReady, business.slug]);
 
   useEffect(() => {
-    if (!preferencesReady) return;
-    const previous = previousTheme.current;
-    previousTheme.current = { layout, color };
-    if (previous.layout === layout && previous.color === color) return;
-
-    const site = document.querySelector('.ll-site');
-    site?.classList.remove('is-theme-transitioning');
-    // Restart the short cross-fade when the visitor changes layout or palette.
-    requestAnimationFrame(() => site?.classList.add('is-theme-transitioning'));
-    const timeout = window.setTimeout(() => site?.classList.remove('is-theme-transitioning'), 820);
-    return () => window.clearTimeout(timeout);
-  }, [layout, color, preferencesReady]);
+    const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-profile-section]'));
+    const revealItems = Array.from(document.querySelectorAll<HTMLElement>(
+      '.ll-section-intro,.ll-section-title,.ll-facts article,.ll-info-note,.ll-gallery-grid button,.ll-video-frame,.ll-promise-grid article,.ll-contact-band>* ,.ll-hero-copy>*,.ll-hero-aside',
+    ));
+    const observer = new IntersectionObserver((entries) => {
+      const current = entries.filter((entry) => entry.isIntersecting && sections.includes(entry.target as HTMLElement)).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (current) setActiveSection((current.target as HTMLElement).id);
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) (entry.target as HTMLElement).classList.add('is-visible');
+        else (entry.target as HTMLElement).classList.remove('is-visible');
+      });
+    }, { threshold: [0.25, 0.5, 0.75] });
+    [...sections, ...revealItems].forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, [layout]);
 
   useEffect(() => {
-    const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-profile-section]'));
-    const observer = new IntersectionObserver((entries) => {
-      const current = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-      if (current) setActiveSection((current.target as HTMLElement).id);
-    }, { threshold: [0.25, 0.5, 0.75] });
-    sections.forEach((section) => observer.observe(section));
-    const revealItems = Array.from(document.querySelectorAll<HTMLElement>([
-      '[data-reveal]',
-      '.ll-hero-copy > *',
-      '.ll-hero-aside',
-      '.ll-section-intro',
-      '.ll-section-title',
-      '.ll-facts article',
-      '.ll-info-note',
-      '.ll-gallery-grid > button',
-      '.ll-video-frame',
-      '.ll-promise-grid article',
-      '.ll-contact-band > *',
-    ].join(',')));
-    const revealObserver = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-        } else if (entry.boundingClientRect.top < 0) {
-          // Reset after an item leaves above the viewport so it animates again on the next pass.
-          entry.target.classList.remove('is-visible');
-        }
-      });
-    }, { threshold: 0.12 });
-    revealItems.forEach((element) => revealObserver.observe(element));
-    return () => { observer.disconnect(); revealObserver.disconnect(); };
-  }, [layout]);
+    const refreshStatus = () => setIsOpen(getBusinessOpenStatus(business.operating_hours));
+    refreshStatus();
+    const timer = window.setInterval(refreshStatus, 60_000);
+    return () => window.clearInterval(timer);
+  }, [business.operating_hours]);
 
   useEffect(() => {
     const updatePill = () => {
@@ -187,19 +223,30 @@ export default function BusinessProfileClient({ business }: { business: Business
 
   const isProduct = business.business_type === 'product';
   const legacyTheme = resolveTheme(business.theme);
-  const palette = useMemo(() => COLORS.find((item) => item.id === color) || COLORS[0], [color]);
   const photos = (business.photo_urls || []).filter(Boolean).slice(0, 5);
+  const galleryItems = photos.map((url, index) => ({ url, index }));
   const address = business.address || business.location || '';
   const phone = normalizeWhatsApp(business.whatsapp_number);
   const waText = encodeURIComponent(`Halo ${business.business_name}, saya melihat profil usaha Anda di LapakLink dan ingin ${isProduct ? 'memesan produk' : 'bertanya tentang layanan'}.`);
   const waLink = phone ? `https://wa.me/${phone}?text=${waText}` : null;
   const videoEmbed = business.video_url ? getYouTubeEmbedUrl(business.video_url) : null;
+  const searchTargets = [
+    { section: 'profil', title: business.business_name, text: `${business.business_name} ${business.description || ''}` },
+    { section: 'informasi', title: 'Harga dan jam layanan', text: `${business.price_range} ${business.operating_hours} ${address}` },
+    ...(photos.length ? [{ section: 'galeri', title: isProduct ? 'Katalog produk' : 'Galeri portofolio', text: `${business.business_name} ${business.description || ''}` }] : []),
+    ...(business.video_url ? [{ section: 'video', title: 'Video profil', text: business.business_name }] : []),
+  ];
+  const searchMatches = shopSearch.trim()
+    ? searchTargets.filter((target) => `${target.title} ${target.text}`.toLowerCase().includes(shopSearch.trim().toLowerCase()))
+    : [];
   const shareUrl = typeof window !== 'undefined' ? window.location.href : getProfileUrl(business.slug);
   const cssVars = {
     '--ll-dark': palette.dark,
     '--ll-accent': palette.accent,
     '--ll-paper': palette.paper,
     '--ll-soft': palette.soft,
+    '--ll-page': `color-mix(in srgb, ${palette.dark} 8%, ${palette.soft})`,
+    '--ll-page-glow': `color-mix(in srgb, ${palette.accent} 24%, transparent)`,
   } as CSSProperties;
   const heroProps = {
     businessName: business.business_name,
@@ -224,6 +271,15 @@ export default function BusinessProfileClient({ business }: { business: Business
     'tema-ramai-gaul': TemaRamaiGaul,
     'tema-rapi-grid': TemaRapiGrid,
   }[layout];
+  const ThemeShell = {
+    'tema-standar': ShellStandar,
+    'tema-elegan': ShellElegan,
+    'tema-hangat': ShellHangat,
+    'tema-natural': ShellNatural,
+    'tema-toko-online': ShellTokoOnline,
+    'tema-ramai-gaul': ShellRamaiGaul,
+    'tema-rapi-grid': ShellRapiGrid,
+  }[layout];
 
   const copyLink = async () => {
     try {
@@ -233,103 +289,29 @@ export default function BusinessProfileClient({ business }: { business: Business
     } catch { /* clipboard may be unavailable in an insecure context */ }
   };
 
-  const nav = (id: string) => {
-    const target = document.getElementById(id);
-    if (!target) return;
-    target.classList.remove('is-nav-arrival');
-    let arrivalTimer = 0;
-    const animateArrival = () => {
-      window.removeEventListener('scroll', onScroll);
-      target.classList.add('is-nav-arrival');
-      window.setTimeout(() => target.classList.remove('is-nav-arrival'), 1100);
-    };
-    const onScroll = () => {
-      window.clearTimeout(arrivalTimer);
-      arrivalTimer = window.setTimeout(animateArrival, 160);
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    arrivalTimer = window.setTimeout(animateArrival, 220);
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const nav = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const scrollGallery = (direction: -1 | 1) => {
+    const rail = galleryRailRef.current;
+    if (rail) rail.scrollBy({ left: direction * Math.max(280, rail.clientWidth * 0.78), behavior: 'smooth' });
   };
 
-  return (
-    <div className="ll-site" data-layout={layout} data-mode={darkMode ? 'dark' : 'light'} data-legacy-theme={legacyTheme} style={cssVars}>
-      <div className="ll-announcement"><span>Profil usaha lokal</span><i /> Dikenal lebih dekat, pesan lebih mudah</div>
-      <header className="ll-header ll-header-floating">
-        <a className="ll-brand" href="#profil" onClick={(event) => { event.preventDefault(); nav('profil'); }} aria-label="LapakLink beranda">
-          <span className="ll-brand-mark">L</span><span>LapakLink<small>PROFIL USAHA</small></span>
-        </a>
-        <nav className="ll-nav" aria-label="Navigasi profil" ref={navRef}>
-          <span className="ll-nav-pill" aria-hidden="true" style={{ transform: `translateX(${navPill.left}px)`, width: navPill.width }} />
-          {[['profil', 'Profil'], ['informasi', 'Informasi'], ...(layout === 'tema-rapi-grid' ? [['keunggulan', 'Keunggulan']] : []), ...(photos.length ? [['galeri', 'Galeri']] : []), ...(business.video_url ? [['video', 'Video']] : [])].map(([id, label]) => (
-            <button key={id} data-section={id} className={activeSection === id ? 'is-active' : ''} onClick={() => nav(id)} type="button">{label}</button>
-          ))}
-        </nav>
-        <div className="ll-header-actions">
-          <button className="ll-mode-toggle" type="button" onClick={() => setDarkMode((value) => !value)} aria-label={darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}>{darkMode ? 'Terang ☼' : 'Gelap ◐'}</button>
-          {business.maps_url && <a href={business.maps_url} target="_blank" rel="noreferrer">Lihat lokasi ↗</a>}
-          <button type="button" onClick={copyLink}>{copied ? 'Tersalin ✓' : 'Salin link'}</button>
-        </div>
-      </header>
+  const brand = <a className="ll-brand" href="#profil" onClick={(event) => { event.preventDefault(); nav('profil'); }} aria-label="LapakLink beranda"><span className="ll-brand-mark">L</span><span>LapakLink<small>PROFIL USAHA</small></span></a>;
+  const navItems: [string, string][] = [['profil', 'Profil'], ['informasi', 'Informasi'], ...(layout === 'tema-rapi-grid' ? [['keunggulan', 'Keunggulan'] as [string, string]] : []), ...(photos.length ? [['galeri', layout === 'tema-toko-online' ? 'Katalog' : 'Galeri'] as [string, string]] : []), ...(business.video_url ? [['video', 'Video'] as [string, string]] : [])];
+  const navigation = <nav className="ll-nav" aria-label="Navigasi profil" ref={navRef}><span className="ll-nav-pill" aria-hidden="true" style={{ transform: `translateX(${navPill.left}px)`, width: navPill.width }} />{navItems.map(([id, label]) => <button key={id} data-section={id} className={activeSection === id ? 'is-active' : ''} onClick={() => nav(id)} type="button">{label}</button>)}</nav>;
+  const actions = <>{layout === 'tema-rapi-grid' && <span className={`ll-open-status ${isOpen === true ? 'is-open' : isOpen === false ? 'is-closed' : ''}`}>{isOpen === true ? 'BUKA SEKARANG' : isOpen === false ? 'SEDANG TUTUP' : 'JAM OPERASIONAL'}</span>}{layout === 'tema-toko-online' && <div className="ll-shop-search"><input value={shopSearch} onChange={(event) => setShopSearch(event.target.value)} placeholder="Cari profil, harga, lokasi..." aria-label="Cari informasi profil" />{searchMatches.length > 0 && <div className="ll-shop-search-results">{searchMatches.map((match) => <button key={match.section} type="button" onClick={() => { nav(match.section); setShopSearch(''); }}>{match.title}</button>)}</div>}</div>}<button className="ll-mode-toggle" type="button" onClick={() => setDarkMode((value) => !value)} aria-label={darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}>{darkMode ? 'Mode terang' : 'Mode gelap'}</button>{business.maps_url && <a href={business.maps_url} target="_blank" rel="noreferrer">Lihat lokasi</a>}<button type="button" onClick={copyLink}>{copied ? 'Tersalin' : 'Salin link'}</button></>;
+  const hero = <HeroLayout {...heroProps} />;
+  const category = layout === 'tema-toko-online' ? <nav className="ll-category-strip" aria-label="Akses cepat"><button type="button" onClick={() => nav('galeri')}><span>01</span><b>{isProduct ? 'Katalog' : 'Portofolio'}</b></button><button type="button" onClick={() => nav('informasi')}><span>02</span><b>Kisaran harga</b></button><button type="button" onClick={() => nav('informasi')}><span>03</span><b>Jam layanan</b></button><button type="button" onClick={() => nav('informasi')}><span>04</span><b>Lokasi usaha</b></button></nav> : null;
+  const information = <section id="informasi" data-profile-section className="ll-information"><div className="ll-section-intro"><p className="ll-eyebrow"><span>INFORMASI USAHA</span><i />01</p><h2>Hal penting,<br /><em>langsung terlihat.</em></h2><p>Rencanakan kunjungan atau hubungi pemilik usaha dengan informasi berikut.</p></div><div className="ll-facts"><article><span className="ll-fact-icon">01</span><small>{isProduct ? 'KISARAN HARGA' : 'KISARAN TARIF'}</small><strong>{business.price_range || 'Hubungi pemilik'}</strong><i>Harga dapat dikonfirmasi melalui WhatsApp</i></article><article><span className="ll-fact-icon">02</span><small>{isProduct ? 'JAM OPERASIONAL' : 'JADWAL LAYANAN'}</small><strong>{business.operating_hours || 'Hubungi pemilik'}</strong><i>Silakan pastikan jadwal sebelum berkunjung</i></article><article><span className="ll-fact-icon">03</span><small>ALAMAT / AREA LAYANAN</small><strong>{address || 'Informasi lokasi tersedia melalui pemilik'}</strong>{business.maps_url ? <a href={business.maps_url} target="_blank" rel="noreferrer">Buka Google Maps</a> : <i>Hubungi untuk detail lokasi</i>}</article></div><div className="ll-info-note"><span>INFO</span><p><b>Butuh bantuan lebih lanjut?</b> Pemilik usaha siap membantu menjawab pertanyaan dan kebutuhan Anda.</p>{waLink && <a href={waLink} target="_blank" rel="noreferrer">Hubungi usaha</a>}</div></section>;
+  const promises = layout === 'tema-rapi-grid' ? <section className="ll-promises" data-profile-section id="keunggulan"><div className="ll-section-title"><div><p className="ll-eyebrow"><span>JANJI KAMI</span><i />04</p><h2>Keunggulan kami.</h2><p>Layanan yang jelas, mudah dijangkau, dan langsung dari pemilik usaha.</p></div></div><div className="ll-promise-grid"><article><span>01</span><h3>Kontak langsung</h3><p>Hubungi pemilik usaha melalui WhatsApp.</p></article><article><span>02</span><h3>Informasi terbuka</h3><p>Kisaran harga, jam, dan lokasi ditampilkan dengan jelas.</p></article><article><span>03</span><h3>Profil terkurasi</h3><p>Foto dan cerita usaha tersedia dalam satu halaman.</p></article></div></section> : null;
+  const gallery = photos.length > 0 ? <section id="galeri" data-profile-section className="ll-gallery"><div className="ll-section-title"><div><p className="ll-eyebrow"><span>{layout === 'tema-toko-online' ? 'KATALOG USAHA' : 'CATATAN VISUAL'}</span><i />02</p><h2>{isProduct ? 'Pilihan yang menarik perhatian.' : 'Hasil kerja, dengan cerita.'}</h2><p>Ketuk foto untuk melihat detail lebih dekat.</p></div><span className="ll-count">{String(photos.length).padStart(2, '0')} <small>FOTO</small></span></div>{layout === 'tema-natural' && photos.length > 1 && <div className="ll-gallery-controls"><button type="button" onClick={() => scrollGallery(-1)} aria-label="Foto sebelumnya">&lt;</button><button type="button" onClick={() => scrollGallery(1)} aria-label="Foto berikutnya">&gt;</button></div>}<div className={`ll-gallery-grid count-${photos.length}`} ref={galleryRailRef}>{galleryItems.map(({ url: photo, index }) => <button key={`${photo}-${index}`} type="button" onClick={() => setSelectedPhoto(photo)} aria-label={`Perbesar foto ${index + 1}`}><img src={photo} alt={`${business.business_name} - portofolio ${index + 1}`} loading="lazy" /><span className={layout === 'tema-toko-online' ? 'll-gallery-caption is-shop' : 'll-gallery-caption'}>{layout === 'tema-toko-online' && <strong className="ll-product-price">{business.price_range || 'Tanya harga'}</strong>}<b>{layout === 'tema-toko-online' ? 'Lihat detail' : `Foto 0${index + 1} - Perbesar`}</b></span></button>)}</div></section> : null;
+  const video = business.video_url ? <section id="video" data-profile-section className="ll-video"><div className="ll-section-title"><div><p className="ll-eyebrow"><span>KENALI LEBIH DEKAT</span><i />03</p><h2>Cerita di balik usaha.</h2><p>Video singkat untuk mengenal produk dan layanan kami.</p></div></div><div className="ll-video-frame">{videoEmbed ? <iframe src={videoEmbed} title={`Video ${business.business_name}`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /> : <video src={business.video_url} controls playsInline />}</div></section> : null;
+  const contact = <section className="ll-contact-band"><div><small>SIAP TERHUBUNG?</small><h2>Mulai percakapan hari ini.</h2></div>{waLink && <a className="ll-primary" href={waLink} target="_blank" rel="noreferrer">Pesan via WhatsApp </a>}</section>;
+  const footer = <footer className="ll-footer"><div className="ll-footer-about">{brand}<p>{business.description || `${business.business_name} menghadirkan produk dan layanan untuk pelanggan.`}</p></div><div className="ll-footer-links"><h3>Jelajahi</h3><button type="button" onClick={() => nav('profil')}>Profil usaha</button><button type="button" onClick={() => nav('informasi')}>Informasi</button>{photos.length > 0 && <button type="button" onClick={() => nav('galeri')}>Galeri</button>}{business.video_url && <button type="button" onClick={() => nav('video')}>Video</button>}</div><div className="ll-footer-hours"><h3>Jam operasional</h3><p>{business.operating_hours || 'Silakan hubungi pemilik usaha untuk jadwal terbaru.'}</p><p>{address}</p></div><div className="ll-footer-contact"><h3>Hubungi usaha</h3>{waLink && <a className="ll-primary" href={waLink} target="_blank" rel="noreferrer">WhatsApp </a>}{business.maps_url && <a href={business.maps_url} target="_blank" rel="noreferrer">Lihat lokasi</a>}<small>© {new Date().getFullYear()} {business.business_name}</small></div></footer>;
 
-      <main className="ll-main">
-        <HeroLayout {...heroProps} />
-
-        {layout === 'tema-toko-online' && <nav className="ll-category-strip" aria-label="Akses cepat">
-          <button type="button" onClick={() => nav('galeri')}><span>✳</span><b>{isProduct ? 'Katalog' : 'Portofolio'}</b></button>
-          <button type="button" onClick={() => nav('informasi')}><span>↗</span><b>Kisaran harga</b></button>
-          <button type="button" onClick={() => nav('informasi')}><span>◷</span><b>Jam layanan</b></button>
-          <button type="button" onClick={() => nav('informasi')}><span>⌖</span><b>Lokasi usaha</b></button>
-        </nav>}
-
-        {(layout === 'tema-natural' || layout === 'tema-hangat') && <div className="ll-wave-divider" aria-hidden="true"><svg viewBox="0 0 1440 90" preserveAspectRatio="none"><path d="M0 38c180 68 300-54 480 0s300 52 480 0 300-55 480 0v52H0z" /></svg></div>}
-        <section id="informasi" data-profile-section data-reveal className="ll-information">
-          <div className="ll-section-intro"><p className="ll-eyebrow"><span>INFORMASI USAHA</span><i />01</p><h2>Hal penting,<br /><em>langsung terlihat.</em></h2><p>Rencanakan kunjungan atau hubungi pemilik usaha dengan informasi berikut.</p></div>
-          <div className="ll-facts">
-            <article><span className="ll-fact-icon">↗</span><small>{isProduct ? 'KISARAN HARGA' : 'KISARAN TARIF'}</small><strong>{business.price_range || 'Hubungi pemilik'}</strong><i>Harga dapat dikonfirmasi melalui WhatsApp</i></article>
-            <article><span className="ll-fact-icon">◷</span><small>{isProduct ? 'JAM OPERASIONAL' : 'JADWAL LAYANAN'}</small><strong>{business.operating_hours || 'Hubungi pemilik'}</strong><i>Silakan pastikan jadwal sebelum berkunjung</i></article>
-            <article><span className="ll-fact-icon">⌖</span><small>ALAMAT / AREA LAYANAN</small><strong>{address || 'Informasi lokasi tersedia melalui pemilik'}</strong>{business.maps_url ? <a href={business.maps_url} target="_blank" rel="noreferrer">Buka Google Maps ↗</a> : <i>Hubungi untuk detail lokasi</i>}</article>
-          </div>
-          <div className="ll-info-note"><span>✳</span><p><b>Butuh bantuan lebih lanjut?</b> Pemilik usaha siap membantu menjawab pertanyaan dan kebutuhan Anda.</p>{waLink && <a href={waLink} target="_blank" rel="noreferrer">Hubungi usaha ↗</a>}</div>
-        </section>
-
-        {layout === 'tema-natural' && <div className="ll-wave-divider ll-wave-divider-soft" aria-hidden="true"><svg viewBox="0 0 1440 90" preserveAspectRatio="none"><path d="M0 45c120-50 240 50 360 0s240-50 360 0 240 50 360 0 240-50 360 0v45H0z" /></svg></div>}
-        {layout === 'tema-rapi-grid' && <section className="ll-promises" data-profile-section data-reveal id="keunggulan">
-          <div className="ll-section-title"><div><p className="ll-eyebrow"><span>JANJI KAMI</span><i />04</p><h2>Keunggulan kami.</h2><p>Layanan yang jelas, mudah dijangkau, dan langsung dari pemilik usaha.</p></div></div>
-          <div className="ll-promise-grid"><article data-reveal><span>01</span><h3>Kontak langsung</h3><p>Hubungi pemilik usaha melalui WhatsApp.</p></article><article data-reveal><span>02</span><h3>Informasi terbuka</h3><p>Kisaran harga, jam, dan lokasi ditampilkan dengan jelas.</p></article><article data-reveal><span>03</span><h3>Profil terkurasi</h3><p>Foto dan cerita usaha tersedia dalam satu halaman.</p></article></div>
-        </section>}
-        {photos.length > 0 && <section id="galeri" data-profile-section data-reveal className="ll-gallery">
-          <div className="ll-section-title"><div><p className="ll-eyebrow"><span>CATATAN VISUAL</span><i />02</p><h2>{isProduct ? 'Pilihan yang menarik perhatian.' : 'Hasil kerja, dengan cerita.'}</h2><p>Ketuk foto untuk melihat detail lebih dekat.</p></div><span className="ll-count">{String(photos.length).padStart(2, '0')} <small>FOTO</small></span></div>
-          <div className={`ll-gallery-grid count-${photos.length}`}>
-            {photos.map((photo, index) => <button key={`${photo}-${index}`} type="button" onClick={() => setSelectedPhoto(photo)} aria-label={`Perbesar foto ${index + 1}`}><img src={photo} alt={`${business.business_name} - portofolio ${index + 1}`} loading="lazy" /><span className={layout === 'tema-toko-online' ? 'll-gallery-caption is-shop' : 'll-gallery-caption'}>{layout === 'tema-toko-online' && <strong className="ll-product-price">{business.price_range || 'Tanya harga'}</strong>}<b>{layout === 'tema-toko-online' ? 'Lihat detail ↗' : `0${index + 1} · Perbesar ↗`}</b></span></button>)}
-          </div>
-        </section>}
-
-        {business.video_url && <section id="video" data-profile-section data-reveal className="ll-video">
-          <div className="ll-section-title"><div><p className="ll-eyebrow"><span>KENALI LEBIH DEKAT</span><i />03</p><h2>Cerita di balik usaha.</h2><p>Video singkat untuk mengenal produk dan layanan kami.</p></div></div>
-          <div className="ll-video-frame">{videoEmbed ? <iframe src={videoEmbed} title={`Video ${business.business_name}`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /> : <video src={business.video_url} controls playsInline />}</div>
-        </section>}
-        <section className="ll-contact-band"><div><small>SIAP TERHUBUNG?</small><h2>Mulai percakapan hari ini.</h2></div>{waLink && <a className="ll-primary" href={waLink} target="_blank" rel="noreferrer">Pesan via WhatsApp <b>↗</b></a>}</section>
-      </main>
-
-      <footer className="ll-footer">
-        <div className="ll-footer-about"><a className="ll-brand" href="#profil" onClick={(event) => { event.preventDefault(); nav('profil'); }}><span className="ll-brand-mark">L</span><span>LapakLink<small>PROFIL USAHA</small></span></a><p>{business.description || `${business.business_name} menghadirkan produk dan layanan untuk pelanggan.`}</p></div>
-        <div className="ll-footer-links"><h3>Jelajahi</h3><button type="button" onClick={() => nav('profil')}>Profil usaha</button><button type="button" onClick={() => nav('informasi')}>Informasi</button>{photos.length > 0 && <button type="button" onClick={() => nav('galeri')}>Galeri</button>}{business.video_url && <button type="button" onClick={() => nav('video')}>Video</button>}</div>
-        <div className="ll-footer-hours"><h3>Jam operasional</h3><p>{business.operating_hours || 'Silakan hubungi pemilik usaha untuk jadwal terbaru.'}</p><p>{address}</p></div>
-        <div className="ll-footer-contact"><h3>Hubungi usaha</h3>{waLink && <a className="ll-primary" href={waLink} target="_blank" rel="noreferrer">WhatsApp <b>↗</b></a>}{business.maps_url && <a href={business.maps_url} target="_blank" rel="noreferrer">Lihat lokasi ↗</a>}<small>© {new Date().getFullYear()} {business.business_name}</small></div>
-      </footer>
-      <button className="ll-customizer-trigger" type="button" onClick={() => setCustomizerOpen((open) => !open)} aria-expanded={customizerOpen}><span>◉</span> Tampilan</button>
-      {customizerOpen && <aside className="ll-customizer" aria-label="Theme and color customizer">
-        <div className="ll-customizer-head"><div><small>LIVE PREVIEW</small><h2>Theme & Color</h2></div><button type="button" onClick={() => setCustomizerOpen(false)} aria-label="Tutup panel">×</button></div>
-        <button className="ll-customizer-mode" type="button" onClick={() => setDarkMode((value) => !value)}>{darkMode ? 'Beralih ke Light Mode' : 'Beralih ke Dark Mode'}</button>
-        <label>Layout profil<select value={layout} onChange={(event) => { if (validLayout(event.target.value)) setLayout(event.target.value); }}>
-          {LAYOUTS.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.note}</option>)}
-        </select></label>
-        <fieldset><legend>Warna dominan</legend><div className="ll-color-options">{COLORS.map((item) => <button key={item.id} type="button" className={color === item.id ? 'selected' : ''} onClick={() => setColor(item.id)} aria-label={item.name} title={item.name}><i style={{ background: `linear-gradient(135deg,${item.dark} 0 50%,${item.accent} 50% 75%,${item.paper} 75%)` }} /><span>{item.name}</span>{color === item.id && <b>✓</b>}</button>)}</div></fieldset>
-        <p className="ll-customizer-foot">Pilihan disimpan di browser ini dan tercermin pada URL.</p>
-      </aside>}
-
-      {selectedPhoto && <div className="ll-lightbox" role="dialog" aria-modal="true" aria-label="Pratinjau foto usaha" onClick={() => setSelectedPhoto(null)}><button type="button" onClick={() => setSelectedPhoto(null)} aria-label="Tutup pratinjau">×</button><img src={selectedPhoto} alt={`Foto ${business.business_name}`} onClick={(event) => event.stopPropagation()} /></div>}
-    </div>
-  );
+  return <div className="ll-site" data-layout={layout} data-mode={darkMode ? 'dark' : 'light'} data-legacy-theme={legacyTheme} style={cssVars}>
+    <ThemeShell brand={brand} navigation={navigation} actions={actions} hero={hero} category={category} information={information} promises={promises} gallery={gallery} video={video} contact={contact} footer={footer} />
+    <button className="ll-customizer-trigger" type="button" onClick={() => setCustomizerOpen((open) => !open)} aria-expanded={customizerOpen}><span>01</span> Tampilan</button>
+    {customizerOpen && <aside className="ll-customizer" aria-label="Theme and color customizer"><div className="ll-customizer-head"><div><small>LIVE PREVIEW</small><h2>Theme & Color</h2></div><button type="button" onClick={() => setCustomizerOpen(false)} aria-label="Tutup panel">×</button></div><button className="ll-customizer-mode" type="button" onClick={() => setDarkMode((value) => !value)}>{darkMode ? 'Beralih ke Light Mode' : 'Beralih ke Dark Mode'}</button><label>Layout profil<select value={layout} onChange={(event) => { if (validLayout(event.target.value)) setLayout(event.target.value); }}>{LAYOUTS.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.note}</option>)}</select></label><fieldset><legend>Warna dominan</legend><div className="ll-color-options">{COLORS.map((item) => <button key={item.id} type="button" className={color === item.id ? 'selected' : ''} onClick={() => setColor(item.id)} aria-label={item.name} title={item.name}><i style={{ background: `linear-gradient(135deg,${item.dark} 0 50%,${item.accent} 50% 75%,${item.paper} 75%)` }} /><span>{item.name}</span>{color === item.id && <b>OK</b>}</button>)}</div></fieldset><p className="ll-customizer-foot">Pilihan disimpan di browser ini dan tercermin pada URL.</p></aside>}
+    {selectedPhoto && <div className="ll-lightbox" role="dialog" aria-modal="true" aria-label="Pratinjau foto usaha" onClick={() => setSelectedPhoto(null)}><button type="button" onClick={() => setSelectedPhoto(null)} aria-label="Tutup pratinjau">×</button><img src={selectedPhoto} alt={`Foto ${business.business_name}`} onClick={(event) => event.stopPropagation()} /></div>}
+  </div>;
 }
