@@ -1,4 +1,4 @@
-/* Shared polish and alternate page compositions for the seven profile layouts. */
+﻿/* Shared polish and alternate page compositions for the seven profile layouts. */
 .ll-header-floating {
   position: sticky;
   z-index: 30;
@@ -79,7 +79,7 @@
 .ll-site[data-layout="tema-toko-online"] .ll-gallery-grid button:first-child { grid-column:span 2; grid-row:span 2; }
 .ll-site[data-layout="tema-toko-online"] .ll-gallery-grid.count-1 { grid-template-columns:minmax(0,760px); }
 .ll-site[data-layout="tema-toko-online"] .ll-gallery-grid.count-1 button:first-child { grid-column:auto; grid-row:auto; }
-.ll-site[data-layout="tema-toko-online"] .ll-gallery-grid button>span b:before { content:'â˜…  '; color:#f5b942; }
+.ll-site[data-layout="tema-toko-online"] .ll-gallery-grid button>span b:before { content:'Ã¢Ëœâ€¦  '; color:#f5b942; }
 .ll-site[data-layout="tema-toko-online"] .ll-gallery-grid button>span { letter-spacing:.04em; }
 
 /* Playful: lifted cards, bright announcement and comic-book depth. */
@@ -303,4 +303,51 @@
 @media(prefers-reduced-motion:reduce) {
   .ll-site [data-reveal],.ll-site .ll-section-intro,.ll-site .ll-section-title,.ll-site .ll-facts article,.ll-site .ll-info-note,.ll-site .ll-gallery-grid>button,.ll-site .ll-video-frame,.ll-site .ll-promise-grid article,.ll-site .ll-contact-band>* { opacity:1; transform:none; will-change:auto; }
   .ll-site .ll-contact-band .ll-primary,.ll-site .ll-hero .ll-primary { animation:none; }
+}
+
+/* Reveal states also cover the hero copy/media: these are watched by IntersectionObserver. */
+.ll-site .ll-hero-copy>*,.ll-site .ll-hero-aside { opacity:0; transform:translate3d(0,30px,0) scale(.985); transition:opacity 1s cubic-bezier(.2,.7,.2,1),transform 1s cubic-bezier(.2,.7,.2,1); }
+.ll-site .ll-hero-copy>*.is-visible,.ll-site .ll-hero-aside.is-visible { opacity:1; transform:translate3d(0,0,0) scale(1); }
+.ll-site .ll-hero-copy>.ll-overline { transition-delay:.08s; }
+.ll-site .ll-hero-copy>h1 { transition-delay:.16s; }
+.ll-site .ll-hero-copy>.ll-description { transition-delay:.24s; }
+.ll-site .ll-hero-copy>.ll-cta-row { transition-delay:.32s; }
+.ll-site .ll-hero-copy>.ll-trustline { transition-delay:.4s; }
+.ll-site .ll-hero-aside { transition-delay:.24s; }
+
+/* Each layout has a recognizable reveal motion, not one shared fade preset. */
+/* Standard: confident upward slide. */
+.ll-site[data-layout="tema-standar"] .ll-section-intro,.ll-site[data-layout="tema-standar"] .ll-section-title,.ll-site[data-layout="tema-standar"] .ll-facts article,.ll-site[data-layout="tema-standar"] .ll-gallery-grid>button,.ll-site[data-layout="tema-standar"] .ll-video-frame { transition-duration:1.05s; }
+.ll-site[data-layout="tema-standar"] .ll-gallery-grid>button { transform:translate3d(0,52px,0); }
+.ll-site[data-layout="tema-standar"] .ll-gallery-grid>button.is-visible { transform:translate3d(0,0,0); }
+
+/* Elegant: soft editorial dissolve with a restrained scale-up. */
+.ll-site[data-layout="tema-elegan"] .ll-section-intro,.ll-site[data-layout="tema-elegan"] .ll-section-title,.ll-site[data-layout="tema-elegan"] .ll-facts article,.ll-site[data-layout="tema-elegan"] .ll-gallery-grid>button,.ll-site[data-layout="tema-elegan"] .ll-video-frame { transform:translate3d(0,22px,0) scale(.94); transition-duration:1.25s; }
+.ll-site[data-layout="tema-elegan"] .ll-section-intro.is-visible,.ll-site[data-layout="tema-elegan"] .ll-section-title.is-visible,.ll-site[data-layout="tema-elegan"] .ll-facts article.is-visible,.ll-site[data-layout="tema-elegan"] .ll-gallery-grid>button.is-visible,.ll-site[data-layout="tema-elegan"] .ll-video-frame.is-visible { transform:translate3d(0,0,0) scale(1); }
+
+/* Warm: alternating lateral movement echoes the zig-zag editorial layout. */
+.ll-site[data-layout="tema-hangat"] .ll-gallery-grid>button:nth-child(odd),.ll-site[data-layout="tema-hangat"] .ll-section-intro { transform:translate3d(-48px,18px,0); transition-duration:1.1s; }
+.ll-site[data-layout="tema-hangat"] .ll-gallery-grid>button:nth-child(even),.ll-site[data-layout="tema-hangat"] .ll-section-title { transform:translate3d(48px,18px,0); transition-duration:1.1s; }
+.ll-site[data-layout="tema-hangat"] .ll-gallery-grid>button.is-visible,.ll-site[data-layout="tema-hangat"] .ll-section-intro.is-visible,.ll-site[data-layout="tema-hangat"] .ll-section-title.is-visible { transform:translate3d(0,0,0); }
+
+/* Natural: organic scale-in with a gentle rise. */
+.ll-site[data-layout="tema-natural"] .ll-section-intro,.ll-site[data-layout="tema-natural"] .ll-section-title,.ll-site[data-layout="tema-natural"] .ll-facts article,.ll-site[data-layout="tema-natural"] .ll-gallery-grid>button,.ll-site[data-layout="tema-natural"] .ll-video-frame { transform:translate3d(0,28px,0) scale(.9); transition-duration:1.3s; }
+.ll-site[data-layout="tema-natural"] .ll-section-intro.is-visible,.ll-site[data-layout="tema-natural"] .ll-section-title.is-visible,.ll-site[data-layout="tema-natural"] .ll-facts article.is-visible,.ll-site[data-layout="tema-natural"] .ll-gallery-grid>button.is-visible,.ll-site[data-layout="tema-natural"] .ll-video-frame.is-visible { transform:translate3d(0,0,0) scale(1); }
+
+/* Shop: product tiles zoom into place like a storefront shelf reveal. */
+.ll-site[data-layout="tema-toko-online"] .ll-gallery-grid>button,.ll-site[data-layout="tema-toko-online"] .ll-facts article { transform:translate3d(0,34px,0) scale(.84); transition-duration:1.05s; }
+.ll-site[data-layout="tema-toko-online"] .ll-gallery-grid>button.is-visible,.ll-site[data-layout="tema-toko-online"] .ll-facts article.is-visible { transform:translate3d(0,0,0) scale(1); }
+
+/* Playful: springy card arrival, while retaining the tilted pop-out resting positions. */
+.ll-site[data-layout="tema-ramai-gaul"] .ll-gallery-grid>button:nth-child(n) { transform:translate3d(0,40px,0) rotate(-4deg) scale(.88); transition:opacity .95s ease,transform 1.2s cubic-bezier(.18,1.45,.35,1); }
+.ll-site[data-layout="tema-ramai-gaul"] .ll-gallery-grid>button:nth-child(even).is-visible { transform:translate3d(0,16px,0) rotate(1deg) scale(1); }
+.ll-site[data-layout="tema-ramai-gaul"] .ll-gallery-grid>button:nth-child(odd).is-visible { transform:translate3d(0,0,0) rotate(-1deg) scale(1); }
+.ll-site[data-layout="tema-ramai-gaul"] .ll-gallery-grid>button:nth-child(3n).is-visible { transform:translate3d(0,-8px,0) rotate(-2deg) scale(1); }
+
+/* Grid: measured, crisp rise with short but visible stagger. */
+.ll-site[data-layout="tema-rapi-grid"] .ll-section-intro,.ll-site[data-layout="tema-rapi-grid"] .ll-section-title,.ll-site[data-layout="tema-rapi-grid"] .ll-facts article,.ll-site[data-layout="tema-rapi-grid"] .ll-gallery-grid>button,.ll-site[data-layout="tema-rapi-grid"] .ll-promise-grid article,.ll-site[data-layout="tema-rapi-grid"] .ll-video-frame { transform:translate3d(0,38px,0) scale(.97); transition-duration:.95s; }
+.ll-site[data-layout="tema-rapi-grid"] .ll-section-intro.is-visible,.ll-site[data-layout="tema-rapi-grid"] .ll-section-title.is-visible,.ll-site[data-layout="tema-rapi-grid"] .ll-facts article.is-visible,.ll-site[data-layout="tema-rapi-grid"] .ll-gallery-grid>button.is-visible,.ll-site[data-layout="tema-rapi-grid"] .ll-promise-grid article.is-visible,.ll-site[data-layout="tema-rapi-grid"] .ll-video-frame.is-visible { transform:translate3d(0,0,0) scale(1); }
+
+@media(prefers-reduced-motion:reduce) {
+  .ll-site .ll-hero-copy>*,.ll-site .ll-hero-aside { opacity:1; transform:none; }
 }

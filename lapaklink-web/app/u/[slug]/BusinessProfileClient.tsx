@@ -144,6 +144,8 @@ export default function BusinessProfileClient({ business }: { business: Business
     sections.forEach((section) => observer.observe(section));
     const revealItems = Array.from(document.querySelectorAll<HTMLElement>([
       '[data-reveal]',
+      '.ll-hero-copy > *',
+      '.ll-hero-aside',
       '.ll-section-intro',
       '.ll-section-title',
       '.ll-facts article',
