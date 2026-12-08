@@ -94,9 +94,15 @@ test('returns untouched source fields and makes no API call without an API key',
 test('uses OpenRouter JSON output and caches an identical profile request', async () => {
   const savedEnvironment = saveAiEnvironment();
   const originalFetch = globalThis.fetch;
+  const originalTimeout = AbortSignal.timeout;
   const requestRecords = [];
+  const requestedTimeouts = [];
   process.env.OPENROUTER_API_KEY = 'test-key';
   process.env.OPENROUTER_MODEL = 'openrouter/test-model';
+  AbortSignal.timeout = (milliseconds) => {
+    requestedTimeouts.push(milliseconds);
+    return originalTimeout(milliseconds);
+  };
   globalThis.fetch = async (url, options) => {
     requestRecords.push({ url: String(url), options });
     return makeOpenRouterResponse(makeAiResult(), { fenced: true });
@@ -122,6 +128,9 @@ test('uses OpenRouter JSON output and caches an identical profile request', asyn
     assert.equal(options.headers['X-Title'], 'LapakLink');
     assert.equal(requestBody.model, 'openrouter/test-model');
     assert.deepEqual(requestBody.response_format, { type: 'json_object' });
+    assert.equal(requestBody.temperature, 0.3);
+    assert.equal(requestBody.max_tokens, 650);
+    assert.deepEqual(requestedTimeouts, [18000]);
     assert.equal(requestBody.messages[0].role, 'system');
     assert.match(requestBody.messages[0].content, /objek JSON valid/);
     assert.deepEqual(promptData, {
@@ -143,6 +152,7 @@ test('uses OpenRouter JSON output and caches an identical profile request', asyn
     assert.deepEqual(second, first);
   } finally {
     globalThis.fetch = originalFetch;
+    AbortSignal.timeout = originalTimeout;
     restoreAiEnvironment(savedEnvironment);
   }
 });
@@ -170,7 +180,7 @@ test('returns source fields and logs when OpenRouter fails', async () => {
   const savedEnvironment = saveAiEnvironment();
   const originalFetch = globalThis.fetch;
   const originalError = console.error;
-  let loggedError = false;
+  const loggedErrors = [];
   let fetchCount = 0;
   process.env.OPENROUTER_API_KEY = 'test-key';
   process.env.OPENROUTER_MODEL = 'openrouter/failure-test';
@@ -178,9 +188,7 @@ test('returns source fields and logs when OpenRouter fails', async () => {
     fetchCount += 1;
     return new Response('unavailable', { status: 503 });
   };
-  console.error = () => {
-    loggedError = true;
-  };
+  console.error = (message) => loggedErrors.push(String(message));
   const input = makeInput({ businessName: 'OpenRouter failure case' });
 
   try {
@@ -191,8 +199,38 @@ test('returns source fields and logs when OpenRouter fails', async () => {
     assert.equal(result.priceRange, input.priceRange);
     assert.equal(result.address, input.address);
     assert.equal(result.informationSummary, '');
-    assert.equal(loggedError, true);
+    assert.ok(loggedErrors.some((message) =>
+      message.includes('model "openrouter/failure-test"') && message.includes('HTTP 503'),
+    ));
     assert.equal(fetchCount, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.error = originalError;
+    restoreAiEnvironment(savedEnvironment);
+  }
+});
+
+test('logs the OpenRouter model and timeout cause on abort', async () => {
+  const savedEnvironment = saveAiEnvironment();
+  const originalFetch = globalThis.fetch;
+  const originalError = console.error;
+  const loggedErrors = [];
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  process.env.OPENROUTER_MODEL = 'openrouter/timeout-test';
+  globalThis.fetch = async () => {
+    throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+  };
+  console.error = (message) => loggedErrors.push(String(message));
+  const input = makeInput({ businessName: 'OpenRouter timeout case' });
+
+  try {
+    const result = await enrichProfileText(input);
+    assert.equal(result.description, input.description);
+    assert.ok(loggedErrors.some((message) =>
+      message.includes('model "openrouter/timeout-test"') &&
+      message.includes('TimeoutError') &&
+      message.includes('operation was aborted due to timeout'),
+    ));
   } finally {
     globalThis.fetch = originalFetch;
     console.error = originalError;
