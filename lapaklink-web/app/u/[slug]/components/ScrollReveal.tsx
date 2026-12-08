@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from 'framer-motion';
-import type { ReactNode } from 'react';
+import { forwardRef, type ReactNode } from 'react';
 
 interface ScrollRevealProps {
   children: ReactNode;
@@ -9,9 +9,13 @@ interface ScrollRevealProps {
   delay?: number;
 }
 
-export default function ScrollReveal({ children, className, delay = 0 }: ScrollRevealProps) {
+const ScrollReveal = forwardRef<HTMLDivElement, ScrollRevealProps>(function ScrollReveal(
+  { children, className, delay = 0 },
+  ref,
+) {
   return (
     <motion.div
+      ref={ref}
       className={className}
       initial={{ opacity: 0, y: 28 }}
       whileInView={{ opacity: 1, y: 0 }}
@@ -21,4 +25,6 @@ export default function ScrollReveal({ children, className, delay = 0 }: ScrollR
       {children}
     </motion.div>
   );
-}
+});
+
+export default ScrollReveal;

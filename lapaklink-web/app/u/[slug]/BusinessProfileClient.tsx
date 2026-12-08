@@ -348,18 +348,16 @@ export default function BusinessProfileClient({ business }: { business: Business
           <button type="button" onClick={() => scrollGallery(1)} aria-label="Foto berikutnya">&gt;</button>
         </div>
       )}
-      <ScrollReveal className={`ll-gallery-grid count-${photos.length}`} delay={0.08}>
-        <div ref={galleryRailRef} className={`ll-gallery-grid-inner count-${photos.length}`}>
-          {galleryItems.map(({ url: photo, index }) => (
-            <button key={`${photo}-${index}`} data-reveal type="button" onClick={() => setSelectedPhoto(photo)} aria-label={`Perbesar foto ${index + 1}`}>
-              <img src={photo} alt={`${business.business_name} - portofolio ${index + 1}`} loading="lazy" />
-              <span className={layout === 'tema-toko-online' ? 'll-gallery-caption is-shop' : 'll-gallery-caption'}>
-                {layout === 'tema-toko-online' && <strong className="ll-product-price">{business.price_range || 'Tanya harga'}</strong>}
-                <b>{layout === 'tema-toko-online' ? 'Lihat detail' : `Foto 0${index + 1} - Perbesar`}</b>
-              </span>
-            </button>
-          ))}
-        </div>
+      <ScrollReveal ref={galleryRailRef} className={`ll-gallery-grid count-${photos.length}`} delay={0.08}>
+        {galleryItems.map(({ url: photo, index }) => (
+          <button key={`${photo}-${index}`} data-reveal type="button" onClick={() => setSelectedPhoto(photo)} aria-label={`Perbesar foto ${index + 1}`}>
+            <img src={photo} alt={`${business.business_name} - portofolio ${index + 1}`} loading="lazy" />
+            <span className={layout === 'tema-toko-online' ? 'll-gallery-caption is-shop' : 'll-gallery-caption'}>
+              {layout === 'tema-toko-online' && <strong className="ll-product-price">{business.price_range || 'Tanya harga'}</strong>}
+              <b>{layout === 'tema-toko-online' ? 'Lihat detail' : `Foto 0${index + 1} - Perbesar`}</b>
+            </span>
+          </button>
+        ))}
       </ScrollReveal>
     </section>
   );
