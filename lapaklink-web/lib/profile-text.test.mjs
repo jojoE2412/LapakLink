@@ -3,7 +3,7 @@ import test from 'node:test';
 import { getBusinessOpenStatus } from './profile-text.ts';
 import { enrichProfileText } from './ai-profile-service.ts';
 
-const AI_ENV_KEYS = ['GEMINI_API_KEY', 'GEMINI_MODEL'];
+const AI_ENV_KEYS = ['OPENROUTER_API_KEY', 'OPENROUTER_MODEL'];
 
 function saveAiEnvironment() {
   return Object.fromEntries(AI_ENV_KEYS.map((key) => [key, process.env[key]]));
@@ -31,11 +31,12 @@ function makeInput(overrides = {}) {
   };
 }
 
-function makeGeminiResponse(result) {
+function makeOpenRouterResponse(result, { fenced = false } = {}) {
+  const content = JSON.stringify(result);
   return new Response(JSON.stringify({
-    candidates: [{
-      content: {
-        parts: [{ text: JSON.stringify(result) }],
+    choices: [{
+      message: {
+        content: fenced ? `\`\`\`json\n${content}\n\`\`\`` : content,
       },
     }],
   }), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -57,16 +58,18 @@ function makeAiResult(overrides = {}) {
   };
 }
 
-test('returns untouched source fields and makes no API call without a key', async () => {
+test('returns untouched source fields and makes no API call without an API key', async () => {
   const savedEnvironment = saveAiEnvironment();
   const originalFetch = globalThis.fetch;
+  const originalError = console.error;
   const originalWarn = console.warn;
-  delete process.env.GEMINI_API_KEY;
+  delete process.env.OPENROUTER_API_KEY;
   let fetchCount = 0;
   globalThis.fetch = async () => {
     fetchCount += 1;
     throw new Error('fetch should not be called');
   };
+  console.error = () => {};
   console.warn = () => {};
   const input = makeInput({ businessName: 'No key case' });
 
@@ -82,20 +85,21 @@ test('returns untouched source fields and makes no API call without a key', asyn
     assert.equal(fetchCount, 0);
   } finally {
     globalThis.fetch = originalFetch;
+    console.error = originalError;
     console.warn = originalWarn;
     restoreAiEnvironment(savedEnvironment);
   }
 });
 
-test('uses Gemini JSON output and caches an identical profile request', async () => {
+test('uses OpenRouter JSON output and caches an identical profile request', async () => {
   const savedEnvironment = saveAiEnvironment();
   const originalFetch = globalThis.fetch;
   const requestRecords = [];
-  process.env.GEMINI_API_KEY = 'test-key';
-  process.env.GEMINI_MODEL = 'gemini-test-model';
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  process.env.OPENROUTER_MODEL = 'openrouter/test-model';
   globalThis.fetch = async (url, options) => {
     requestRecords.push({ url: String(url), options });
-    return makeGeminiResponse(makeAiResult());
+    return makeOpenRouterResponse(makeAiResult(), { fenced: true });
   };
   const input = makeInput({
     businessName: 'Kedai Uji',
@@ -108,15 +112,18 @@ test('uses Gemini JSON output and caches an identical profile request', async ()
     const second = await enrichProfileText(input);
     const [{ url, options }] = requestRecords;
     const requestBody = JSON.parse(options.body);
-    const promptData = JSON.parse(requestBody.contents[0].parts[0].text);
+    const promptData = JSON.parse(requestBody.messages[1].content);
 
     assert.equal(requestRecords.length, 1);
-    assert.match(url, /generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-test-model:generateContent/);
-    assert.equal(options.headers['x-goog-api-key'], 'test-key');
-    assert.equal(new URL(url).search, '');
-    assert.equal(requestBody.generationConfig.responseMimeType, 'application/json');
-    assert.ok(requestBody.generationConfig.responseSchema.required.includes('formatted_schedule'));
-    assert.ok(requestBody.generationConfig.responseSchema.required.includes('enriched_description'));
+    assert.equal(url, 'https://openrouter.ai/api/v1/chat/completions');
+    assert.equal(options.headers.Authorization, 'Bearer test-key');
+    assert.equal(options.headers['Content-Type'], 'application/json');
+    assert.equal(options.headers['HTTP-Referer'], 'https://lapak-link.vercel.app');
+    assert.equal(options.headers['X-Title'], 'LapakLink');
+    assert.equal(requestBody.model, 'openrouter/test-model');
+    assert.deepEqual(requestBody.response_format, { type: 'json_object' });
+    assert.equal(requestBody.messages[0].role, 'system');
+    assert.match(requestBody.messages[0].content, /objek JSON valid/);
     assert.deepEqual(promptData, {
       business_name: input.businessName,
       business_type: input.businessType,
@@ -140,14 +147,33 @@ test('uses Gemini JSON output and caches an identical profile request', async ()
   }
 });
 
-test('returns source fields and logs when Gemini fails', async () => {
+test('uses the default OpenRouter model when no model is configured', async () => {
+  const savedEnvironment = saveAiEnvironment();
+  const originalFetch = globalThis.fetch;
+  delete process.env.OPENROUTER_MODEL;
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    assert.equal(body.model, 'openrouter/free');
+    return makeOpenRouterResponse(makeAiResult());
+  };
+
+  try {
+    await enrichProfileText(makeInput({ businessName: 'OpenRouter default model case' }));
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreAiEnvironment(savedEnvironment);
+  }
+});
+
+test('returns source fields and logs when OpenRouter fails', async () => {
   const savedEnvironment = saveAiEnvironment();
   const originalFetch = globalThis.fetch;
   const originalError = console.error;
   let loggedError = false;
   let fetchCount = 0;
-  process.env.GEMINI_API_KEY = 'test-key';
-  process.env.GEMINI_MODEL = 'gemini-test-model';
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  process.env.OPENROUTER_MODEL = 'openrouter/failure-test';
   globalThis.fetch = async () => {
     fetchCount += 1;
     return new Response('unavailable', { status: 503 });
@@ -155,7 +181,7 @@ test('returns source fields and logs when Gemini fails', async () => {
   console.error = () => {
     loggedError = true;
   };
-  const input = makeInput({ businessName: 'Gemini failure case' });
+  const input = makeInput({ businessName: 'OpenRouter failure case' });
 
   try {
     const result = await enrichProfileText(input);
@@ -174,19 +200,19 @@ test('returns source fields and logs when Gemini fails', async () => {
   }
 });
 
-test('uses source values for individual fields omitted by Gemini', async () => {
+test('uses source values for individual fields omitted by OpenRouter', async () => {
   const savedEnvironment = saveAiEnvironment();
   const originalFetch = globalThis.fetch;
   const originalError = console.error;
   const errors = [];
-  process.env.GEMINI_API_KEY = 'test-key';
-  process.env.GEMINI_MODEL = 'gemini-partial-model';
-  globalThis.fetch = async () => makeGeminiResponse({
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  process.env.OPENROUTER_MODEL = 'openrouter/partial-test';
+  globalThis.fetch = async () => makeOpenRouterResponse({
     formatted_schedule: 'Senin–Jumat · 09.00–17.00',
     section_summaries: { information: '', photo_captions: [], video: '' },
   });
   console.error = (message) => errors.push(String(message));
-  const input = makeInput({ businessName: 'Gemini partial response case' });
+  const input = makeInput({ businessName: 'OpenRouter partial response case' });
 
   try {
     const result = await enrichProfileText(input);
@@ -202,17 +228,17 @@ test('uses source values for individual fields omitted by Gemini', async () => {
   }
 });
 
-test('reprocesses when any profile field or the Gemini model changes', async () => {
+test('reprocesses when any profile field or the OpenRouter model changes', async () => {
   const savedEnvironment = saveAiEnvironment();
   const originalFetch = globalThis.fetch;
   let fetchCount = 0;
-  process.env.GEMINI_API_KEY = 'test-key';
-  process.env.GEMINI_MODEL = 'gemini-cache-model-a';
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  process.env.OPENROUTER_MODEL = 'openrouter/cache-model-a';
   globalThis.fetch = async () => {
     fetchCount += 1;
-    return makeGeminiResponse(makeAiResult());
+    return makeOpenRouterResponse(makeAiResult());
   };
-  const input = makeInput({ businessName: 'Gemini cache invalidation case' });
+  const input = makeInput({ businessName: 'OpenRouter cache invalidation case' });
   const changedProfiles = [
     { businessName: 'Updated business name' },
     { businessType: 'service' },
@@ -220,6 +246,9 @@ test('reprocesses when any profile field or the Gemini model changes', async () 
     { priceRange: 'Rp 75000' },
     { address: 'Jl. Baru No. 8, Bandung' },
     { description: 'Deskripsi profil yang diperbarui' },
+    { location: 'Surabaya' },
+    { photoCount: 3 },
+    { hasVideo: false },
   ];
 
   try {
@@ -229,7 +258,7 @@ test('reprocesses when any profile field or the Gemini model changes', async () 
     }
     assert.equal(fetchCount, changedProfiles.length + 1);
 
-    process.env.GEMINI_MODEL = 'gemini-cache-model-b';
+    process.env.OPENROUTER_MODEL = 'openrouter/cache-model-b';
     await enrichProfileText(input);
     assert.equal(fetchCount, changedProfiles.length + 2);
   } finally {
