@@ -12,16 +12,12 @@ interface CacheEntry {
 }
 
 interface ProfileAiResponse {
-  formatted_schedule: string;
-  formatted_price: string;
-  formatted_address: string;
-  enriched_description: string;
-  enriched_tagline: string;
-  section_summaries: {
-    information: string;
-    photo_captions: string[];
-    video: string;
-  };
+  formatted_schedule?: unknown;
+  formatted_price?: unknown;
+  formatted_address?: unknown;
+  enriched_description?: unknown;
+  enriched_tagline?: unknown;
+  section_summaries?: unknown;
 }
 
 const SUCCESS_CACHE_TTL = 6 * 60 * 60 * 1000;
@@ -108,7 +104,7 @@ function removeContactDetails(value: string): string {
 function createOriginalText(input: ProfileTextInput): ProfileTextEnrichment {
   return {
     description: input.description,
-    address: input.address,
+    address: input.address || input.location,
     location: input.location,
     operatingHours: input.operatingHours,
     priceRange: input.priceRange,
@@ -122,9 +118,20 @@ function createOriginalText(input: ProfileTextInput): ProfileTextEnrichment {
 function getCacheKey(input: ProfileTextInput, config: GeminiConfig | null): string {
   return createHash('sha256')
     .update(JSON.stringify({
-      version: 2,
-      input,
-      model: config?.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+      version: 3,
+      profile: {
+        name: input.businessName,
+        category: input.businessType,
+        operating_hours: input.operatingHours,
+        price_range: input.priceRange,
+        address: input.address,
+        description: input.description,
+        location: input.location,
+        photo_count: input.photoCount,
+        has_video: input.hasVideo,
+      },
+      provider: 'gemini',
+      model: config?.model || process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash',
       enabled: Boolean(config),
     }))
     .digest('hex');
@@ -156,39 +163,43 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function parseResponse(value: unknown): ProfileAiResponse {
   if (typeof value !== 'string') throw new Error('Gemini response content is not text');
   const parsed: unknown = JSON.parse(value);
-  if (!isRecord(parsed) || !isRecord(parsed.section_summaries)) {
-    throw new Error('Gemini response does not match the profile schema');
-  }
-  const summaries = parsed.section_summaries;
-  const photoCaptions = summaries.photo_captions;
-  if (
-    typeof parsed.formatted_schedule !== 'string' ||
-    typeof parsed.formatted_price !== 'string' ||
-    typeof parsed.formatted_address !== 'string' ||
-    typeof parsed.enriched_description !== 'string' ||
-    typeof parsed.enriched_tagline !== 'string' ||
-    typeof summaries.information !== 'string' ||
-    !Array.isArray(photoCaptions) ||
-    !photoCaptions.every((caption): caption is string => typeof caption === 'string') ||
-    typeof summaries.video !== 'string'
-  ) {
-    throw new Error('Gemini response has invalid field types');
-  }
+  if (!isRecord(parsed)) throw new Error('Gemini response is not a JSON object');
   return {
     formatted_schedule: parsed.formatted_schedule,
     formatted_price: parsed.formatted_price,
     formatted_address: parsed.formatted_address,
     enriched_description: parsed.enriched_description,
     enriched_tagline: parsed.enriched_tagline,
-    section_summaries: {
-      information: summaries.information,
-      photo_captions: photoCaptions,
-      video: summaries.video,
-    },
+    section_summaries: parsed.section_summaries,
   };
 }
 
-function safeGeneratedText(value: string, fallback: string, maxLength: number): string {
+function findMissingFields(result: ProfileAiResponse): string[] {
+  const fields: Array<[string, unknown]> = [
+    ['formatted_schedule', result.formatted_schedule],
+    ['formatted_price', result.formatted_price],
+    ['formatted_address', result.formatted_address],
+    ['enriched_description', result.enriched_description],
+    ['enriched_tagline', result.enriched_tagline],
+  ];
+  const missing = fields
+    .filter(([, value]) => typeof value !== 'string')
+    .map(([name]) => name);
+  const summaries = isRecord(result.section_summaries) ? result.section_summaries : {};
+
+  if (typeof summaries.information !== 'string') missing.push('section_summaries.information');
+  if (
+    !Array.isArray(summaries.photo_captions) ||
+    !summaries.photo_captions.every((caption) => typeof caption === 'string')
+  ) {
+    missing.push('section_summaries.photo_captions');
+  }
+  if (typeof summaries.video !== 'string') missing.push('section_summaries.video');
+  return missing;
+}
+
+function safeGeneratedText(value: unknown, fallback: string, maxLength: number): string {
+  if (typeof value !== 'string') return fallback;
   const text = value.trim();
   if (
     text.length === 0 ||
@@ -199,7 +210,7 @@ function safeGeneratedText(value: string, fallback: string, maxLength: number): 
   return text.slice(0, maxLength);
 }
 
-function selectGeneratedText(value: string, source: string, fallback: string, maxLength: number): string {
+function selectGeneratedText(value: unknown, source: string, fallback: string, maxLength: number): string {
   if (!source.trim()) return fallback;
   return safeGeneratedText(value, fallback || source, maxLength);
 }
@@ -256,23 +267,44 @@ async function requestProfileText(
   if (!textPart) throw new Error('Gemini API returned no JSON text');
 
   const generated = parseResponse(textPart.text);
-  const descriptionIsShort = input.description.trim().length < 120;
+  const missingFields = findMissingFields(generated);
+  if (missingFields.length > 0) {
+    console.error(`[ai-profile] Gemini response omitted or invalid fields: ${missingFields.join(', ')}; using source values for those fields.`);
+  }
   const photoCount = Math.max(0, Math.min(5, Math.floor(input.photoCount)));
+  const summaries = isRecord(generated.section_summaries) ? generated.section_summaries : {};
+  const photoCaptions = Array.isArray(summaries.photo_captions) ? summaries.photo_captions : [];
+  const hasBusinessContext = [
+    input.businessName,
+    input.businessType,
+    input.description,
+    input.address,
+    input.location,
+    input.operatingHours,
+    input.priceRange,
+  ].some((value) => value.trim().length > 0);
+  const sourceAddress = input.address || input.location;
+  const formattedAddress = selectGeneratedText(
+    generated.formatted_address,
+    sourceAddress,
+    original.address,
+    320,
+  );
 
   return {
-    description: descriptionIsShort
+    description: hasBusinessContext
       ? safeGeneratedText(generated.enriched_description, original.description, 700)
       : original.description,
-    address: selectGeneratedText(generated.formatted_address, input.address, original.address, 320),
-    location: original.location,
+    address: formattedAddress,
+    location: formattedAddress || original.location,
     operatingHours: selectGeneratedText(generated.formatted_schedule, input.operatingHours, original.operatingHours, 240),
     priceRange: selectGeneratedText(generated.formatted_price, input.priceRange, original.priceRange, 180),
-    informationSummary: safeGeneratedText(generated.section_summaries.information, '', 320),
+    informationSummary: safeGeneratedText(summaries.information, '', 320),
     photoCaptions: Array.from({ length: photoCount }, (_, index) =>
-      safeGeneratedText(generated.section_summaries.photo_captions[index] || '', '', 100),
+      safeGeneratedText(photoCaptions[index], '', 100),
     ),
     videoSummary: input.hasVideo
-      ? safeGeneratedText(generated.section_summaries.video, '', 240)
+      ? safeGeneratedText(summaries.video, '', 240)
       : '',
     tagline: safeGeneratedText(generated.enriched_tagline, '', 160),
   };

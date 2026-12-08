@@ -7,19 +7,19 @@ export function getProfileFacts(content: ProfileTemplateData): ProfileFact[] {
   return [
     {
       label: content.isProduct ? 'KISARAN HARGA' : 'KISARAN TARIF',
-      value: content.priceRange || 'Hubungi pemilik',
+      value: content.priceRange,
       detail: 'Harga dapat dikonfirmasi melalui WhatsApp.',
       icon: 'Rp',
     },
     {
       label: content.isProduct ? 'JAM OPERASIONAL' : 'JADWAL LAYANAN',
-      value: content.operatingHours || 'Hubungi pemilik',
+      value: content.operatingHours,
       detail: 'Pastikan jadwal sebelum berkunjung.',
       icon: '◷',
     },
     {
       label: 'ALAMAT / AREA LAYANAN',
-      value: content.address || 'Informasi lokasi tersedia melalui pemilik.',
+      value: content.address,
       detail: content.mapsUrl ? 'Buka peta untuk petunjuk lokasi.' : 'Hubungi pemilik untuk detail lokasi.',
       href: content.mapsUrl || undefined,
       icon: '↗',
@@ -115,7 +115,7 @@ export function TemplateFooter({
     >
       <div className="ll-footer-about">
         {brand}
-        <p>{content.description || `${content.businessName} menghadirkan produk dan layanan untuk pelanggan.`}</p>
+        <p>{content.description}</p>
       </div>
       <nav className="ll-footer-links" aria-label="Navigasi footer">
         <h3>Jelajahi</h3>
@@ -127,7 +127,7 @@ export function TemplateFooter({
       </nav>
       <div className="ll-footer-hours">
         <h3>Jam operasional</h3>
-        <p>{content.operatingHours || 'Hubungi pemilik untuk jadwal terbaru.'}</p>
+        <p>{content.operatingHours}</p>
         <p>{content.address}</p>
       </div>
       <div className="ll-footer-contact">

@@ -19,7 +19,7 @@ export default function TemaRapiGrid({ palette, brand, navigation, actions, hero
       </section>
       <section style={chapterStyle} id="video" data-profile-section className="ll-screen ll-screen-video ll-grid-media">
         <Reveal motion={revealMotion} className="ll-grid-section-head"><small>03 / VIDEO</small><h2>{content.businessName}</h2></Reveal>
-        <div className="ll-grid-film"><Reveal motion={revealMotion}><VideoPlayer content={content} title={`Video ${content.businessName}`} /></Reveal><aside><p>{content.videoSummary}</p><small>{content.operatingHours || 'Jam operasional tersedia melalui pemilik.'}</small>{content.waLink && <a className="ll-primary" href={content.waLink}>Hubungi usaha</a>}</aside></div>
+        <div className="ll-grid-film"><Reveal motion={revealMotion}><VideoPlayer content={content} title={`Video ${content.businessName}`} /></Reveal><aside><p>{content.videoSummary}</p><small>{content.operatingHours}</small>{content.waLink && <a className="ll-primary" href={content.waLink}>Hubungi usaha</a>}</aside></div>
       </section>
     </main>
     <TemplateFooter brand={brand} content={content} palette={palette} onNavigate={onNavigate} variant="ll-footer-grid" />

@@ -20,7 +20,7 @@ export default function TemaTokoOnline({ palette, brand, navigation, actions, he
       </section>
       <section style={chapterStyle} id="video" data-profile-section className="ll-screen ll-screen-video ll-shop-media">
         <Reveal motion={revealMotion} className="ll-shop-video-copy"><small>KENALI PRODUK · 03</small><h2>Cerita dari balik etalase.</h2><p>{content.videoSummary}</p></Reveal>
-        <div className="ll-shop-video-grid"><Reveal motion={revealMotion}><VideoPlayer content={content} title={`Video ${content.businessName}`} /></Reveal><aside><b>{content.businessName}</b><span>{content.operatingHours || 'Hubungi kami untuk ketersediaan.'}</span>{content.waLink && <a className="ll-primary" href={content.waLink}>Pesan sekarang</a>}</aside></div>
+        <div className="ll-shop-video-grid"><Reveal motion={revealMotion}><VideoPlayer content={content} title={`Video ${content.businessName}`} /></Reveal><aside><b>{content.businessName}</b><span>{content.operatingHours}</span>{content.waLink && <a className="ll-primary" href={content.waLink}>Pesan sekarang</a>}</aside></div>
       </section>
     </main>
     <TemplateFooter brand={brand} content={content} palette={palette} onNavigate={onNavigate} variant="ll-footer-shop" />

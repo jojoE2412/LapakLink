@@ -21,7 +21,7 @@ export default function TemaHangat({ palette, brand, navigation, actions, hero, 
       </section>
       <section style={chapterStyle} id="video" data-profile-section className="ll-screen ll-screen-video ll-warm-video">
         <Reveal motion={revealMotion} className="ll-warm-video-copy"><p className="ll-eyebrow"><span>VIDEO USAHA / 03</span><i /></p><h2>Hangatnya cerita, nyata terasa.</h2><p>{content.videoSummary}</p></Reveal>
-        <div className="ll-warm-film"><Reveal motion={revealMotion}><VideoPlayer content={content} title={`Video ${content.businessName}`} /></Reveal><aside><small>JAM LAYANAN</small><p>{content.operatingHours || 'Hubungi pemilik untuk jadwal.'}</p>{content.waLink && <a className="ll-primary" href={content.waLink}>Hubungi usaha</a>}</aside></div>
+        <div className="ll-warm-film"><Reveal motion={revealMotion}><VideoPlayer content={content} title={`Video ${content.businessName}`} /></Reveal><aside><small>JAM LAYANAN</small><p>{content.operatingHours}</p>{content.waLink && <a className="ll-primary" href={content.waLink}>Hubungi usaha</a>}</aside></div>
       </section>
     </main>
     <TemplateFooter brand={brand} content={content} palette={palette} onNavigate={onNavigate} variant="ll-footer-warm" />

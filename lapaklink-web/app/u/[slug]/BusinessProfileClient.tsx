@@ -216,7 +216,7 @@ export default function BusinessProfileClient({ business, profileText }: Busines
     description: profileText.description,
     location: profileText.location || address,
     priceRange: profileText.priceRange,
-    operatingHours: profileText.operatingHours || 'Hubungi pemilik untuk jadwal layanan',
+    operatingHours: profileText.operatingHours,
     themeLabel: LAYOUTS.find((item) => item.id === layout)?.name || 'Tema Standar',
     isProduct,
     photoUrl: photos[0],

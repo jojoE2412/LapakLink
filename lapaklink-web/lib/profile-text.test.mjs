@@ -145,9 +145,13 @@ test('returns source fields and logs when Gemini fails', async () => {
   const originalFetch = globalThis.fetch;
   const originalError = console.error;
   let loggedError = false;
+  let fetchCount = 0;
   process.env.GEMINI_API_KEY = 'test-key';
   process.env.GEMINI_MODEL = 'gemini-test-model';
-  globalThis.fetch = async () => new Response('unavailable', { status: 503 });
+  globalThis.fetch = async () => {
+    fetchCount += 1;
+    return new Response('unavailable', { status: 503 });
+  };
   console.error = () => {
     loggedError = true;
   };
@@ -155,15 +159,81 @@ test('returns source fields and logs when Gemini fails', async () => {
 
   try {
     const result = await enrichProfileText(input);
+    await enrichProfileText(input);
     assert.equal(result.description, input.description);
     assert.equal(result.operatingHours, input.operatingHours);
     assert.equal(result.priceRange, input.priceRange);
     assert.equal(result.address, input.address);
     assert.equal(result.informationSummary, '');
     assert.equal(loggedError, true);
+    assert.equal(fetchCount, 1);
   } finally {
     globalThis.fetch = originalFetch;
     console.error = originalError;
+    restoreAiEnvironment(savedEnvironment);
+  }
+});
+
+test('uses source values for individual fields omitted by Gemini', async () => {
+  const savedEnvironment = saveAiEnvironment();
+  const originalFetch = globalThis.fetch;
+  const originalError = console.error;
+  const errors = [];
+  process.env.GEMINI_API_KEY = 'test-key';
+  process.env.GEMINI_MODEL = 'gemini-partial-model';
+  globalThis.fetch = async () => makeGeminiResponse({
+    formatted_schedule: 'Senin–Jumat · 09.00–17.00',
+    section_summaries: { information: '', photo_captions: [], video: '' },
+  });
+  console.error = (message) => errors.push(String(message));
+  const input = makeInput({ businessName: 'Gemini partial response case' });
+
+  try {
+    const result = await enrichProfileText(input);
+    assert.equal(result.operatingHours, 'Senin–Jumat · 09.00–17.00');
+    assert.equal(result.priceRange, input.priceRange);
+    assert.equal(result.address, input.address);
+    assert.equal(result.description, input.description);
+    assert.ok(errors.some((message) => message.includes('formatted_price')));
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.error = originalError;
+    restoreAiEnvironment(savedEnvironment);
+  }
+});
+
+test('reprocesses when any profile field or the Gemini model changes', async () => {
+  const savedEnvironment = saveAiEnvironment();
+  const originalFetch = globalThis.fetch;
+  let fetchCount = 0;
+  process.env.GEMINI_API_KEY = 'test-key';
+  process.env.GEMINI_MODEL = 'gemini-cache-model-a';
+  globalThis.fetch = async () => {
+    fetchCount += 1;
+    return makeGeminiResponse(makeAiResult());
+  };
+  const input = makeInput({ businessName: 'Gemini cache invalidation case' });
+  const changedProfiles = [
+    { businessName: 'Updated business name' },
+    { businessType: 'service' },
+    { operatingHours: 'Selasa-Minggu 10.00-18.00' },
+    { priceRange: 'Rp 75000' },
+    { address: 'Jl. Baru No. 8, Bandung' },
+    { description: 'Deskripsi profil yang diperbarui' },
+  ];
+
+  try {
+    await enrichProfileText(input);
+    for (const change of changedProfiles) {
+      await enrichProfileText({ ...input, ...change });
+    }
+    assert.equal(fetchCount, changedProfiles.length + 1);
+
+    process.env.GEMINI_MODEL = 'gemini-cache-model-b';
+    await enrichProfileText(input);
+    assert.equal(fetchCount, changedProfiles.length + 2);
+  } finally {
+    globalThis.fetch = originalFetch;
     restoreAiEnvironment(savedEnvironment);
   }
 });
