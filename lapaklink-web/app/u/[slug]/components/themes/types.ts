@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
+import type { ColorSpec } from '@/lib/theme-palette';
 
 export interface ThemeShellProps {
+  palette: ColorSpec;
   brand: ReactNode;
   navigation: ReactNode;
   actions: ReactNode;

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { resolveTheme } from './themes';
 import { getProfileUrl } from '@/lib/url';
+import { DOMINANT_COLOR_LABELS, THEME_PALETTE, type DominantColorKey } from '@/lib/theme-palette';
 import TemaStandar from './layouts/tema-standar/TemaStandar';
 import TemaElegan from './layouts/tema-elegan/TemaElegan';
 import TemaHangat from './layouts/tema-hangat/TemaHangat';
@@ -48,16 +49,8 @@ const LAYOUTS = [
 ] as const;
 type LayoutId = (typeof LAYOUTS)[number]['id'];
 
-const COLORS = [
-  { id: 'midnight-blue', name: 'Midnight Blue', dark: '#0F172A', accent: '#38BDF8', accentText: '#0369A1', ink: '#0B1F35', muted: '#40566E', onAccent: '#082F49', onDark: '#FFFFFF', paper: '#FFFFFF', soft: '#E0F2FE' },
-  { id: 'burgundy-rose', name: 'Burgundy Rose', dark: '#881337', accent: '#F43F5E', accentText: '#BE123C', ink: '#3F0D1E', muted: '#71505A', onAccent: '#4C0519', onDark: '#FFFFFF', paper: '#FFF1F2', soft: '#FFE4E6' },
-  { id: 'emerald-forest', name: 'Emerald Forest', dark: '#047857', accent: '#A7F3D0', accentText: '#047857', ink: '#052E25', muted: '#37584E', onAccent: '#022C22', onDark: '#FFFFFF', paper: '#F0FDF4', soft: '#A7F3D0' },
-  { id: 'lavender-night', name: 'Lavender Night', dark: '#3B0764', accent: '#C084FC', accentText: '#7E22CE', ink: '#261038', muted: '#5D4B69', onAccent: '#2E1065', onDark: '#FFFFFF', paper: '#FFFFFF', soft: '#F3E8FF' },
-  { id: 'mocha-cream', name: 'Mocha Cream', dark: '#78350F', accent: '#D6A56D', accentText: '#78350F', ink: '#271512', muted: '#655446', onAccent: '#271512', onDark: '#FFFFFF', paper: '#FEF3C7', soft: '#FDE68A' },
-  { id: 'sunset-orange', name: 'Sunset Orange', dark: '#431407', accent: '#EA580C', accentText: '#C2410C', ink: '#431407', muted: '#754A37', onAccent: '#431407', onDark: '#FFFFFF', paper: '#FFF7ED', soft: '#FED7AA' },
-  { id: 'monochrome', name: 'Monochrome', dark: '#09090B', accent: '#71717A', accentText: '#52525B', ink: '#18181B', muted: '#52525B', onAccent: '#FFFFFF', onDark: '#FFFFFF', paper: '#FFFFFF', soft: '#E4E4E7' },
-] as const;
-type ColorId = (typeof COLORS)[number]['id'];
+const COLOR_OPTIONS = Object.keys(THEME_PALETTE) as DominantColorKey[];
+type ColorId = DominantColorKey;
 type RevealMotion = { distance: number; duration: number; ease: [number, number, number, number] };
 const REVEAL_MOTIONS: Record<LayoutId, RevealMotion> = {
   'tema-standar': { distance: 20, duration: 0.45, ease: [0.25, 1, 0.5, 1] },
@@ -109,7 +102,7 @@ function getBusinessOpenStatus(hours: string): boolean | null {
 }
 
 const validLayout = (value: string | null): value is LayoutId => LAYOUTS.some((item) => item.id === value);
-const validColor = (value: string | null): value is ColorId => COLORS.some((item) => item.id === value);
+const validColor = (value: string | null): value is ColorId => value !== null && COLOR_OPTIONS.includes(value as ColorId);
 
 function dbThemeToLayout(theme: string | null): LayoutId {
   const resolved = resolveTheme(theme);
@@ -145,7 +138,7 @@ export default function BusinessProfileClient({ business }: { business: Business
   const [copied, setCopied] = useState(false);
   const [activeSection, setActiveSection] = useState('profil');
   const [navPill, setNavPill] = useState({ left: 0, width: 0 });
-  const palette = COLORS.find((item) => item.id === color) || COLORS[0];
+  const palette = THEME_PALETTE[color];
   const revealMotion = REVEAL_MOTIONS[layout];
   const [shopSearch, setShopSearch] = useState('');
   const [isOpen, setIsOpen] = useState<boolean | null>(null);
@@ -236,20 +229,28 @@ export default function BusinessProfileClient({ business }: { business: Business
     : [];
   const shareUrl = typeof window !== 'undefined' ? window.location.href : getProfileUrl(business.slug);
   const cssVars = {
-    '--ll-dark': palette.dark,
-    '--ll-accent': palette.accent,
-    '--ll-accent-ink': palette.accentText,
-    '--ll-ink': palette.ink,
-    '--ll-muted': palette.muted,
-    '--ll-on-accent': palette.onAccent,
-    '--ll-on-dark': palette.onDark,
-    '--ll-paper': palette.paper,
-    '--ll-soft': palette.soft,
-    '--ll-page': `color-mix(in srgb, ${palette.dark} 5%, ${palette.paper})`,
-    '--ll-surface': palette.paper,
-    '--ll-card': `color-mix(in srgb, ${palette.paper} 94%, ${palette.soft})`,
-    '--ll-line': `color-mix(in srgb, ${palette.dark} 18%, transparent)`,
-    '--ll-page-glow': `color-mix(in srgb, ${palette.accent} 24%, transparent)`,
+    '--ll-canvas-bg': palette.canvasBg,
+    '--ll-surface-bg': palette.surfaceBg,
+    '--ll-surface-alt': palette.surfaceAlt,
+    '--ll-border-color': palette.borderColor,
+    '--ll-text-main': palette.textMain,
+    '--ll-text-muted': palette.textMuted,
+    '--ll-accent-bg': palette.accentBg,
+    '--ll-accent-text': palette.accentText,
+    '--ll-dark': palette.canvasBg,
+    '--ll-accent': palette.accentBg,
+    '--ll-accent-ink': palette.textMuted,
+    '--ll-ink': palette.textMain,
+    '--ll-muted': palette.textMuted,
+    '--ll-on-accent': palette.accentText,
+    '--ll-on-dark': palette.textMain,
+    '--ll-paper': palette.surfaceBg,
+    '--ll-soft': palette.surfaceAlt,
+    '--ll-page': palette.canvasBg,
+    '--ll-surface': palette.surfaceBg,
+    '--ll-card': palette.surfaceBg,
+    '--ll-line': palette.borderColor,
+    '--ll-page-glow': palette.accentBg,
   } as CSSProperties;
   const heroProps = {
     businessName: business.business_name,
@@ -331,7 +332,7 @@ export default function BusinessProfileClient({ business }: { business: Business
   );
   const promises = layout === 'tema-rapi-grid' ? <section className="ll-promises" id="keunggulan"><div className="ll-section-title" data-reveal><div><p className="ll-eyebrow"><span>JANJI KAMI</span><i />04</p><h2>Keunggulan kami.</h2><p>Layanan yang jelas, mudah dijangkau, dan langsung dari pemilik usaha.</p></div></div><div className="ll-promise-grid"><article data-reveal><span>01</span><h3>Kontak langsung</h3><p>Hubungi pemilik usaha melalui WhatsApp.</p></article><article data-reveal><span>02</span><h3>Informasi terbuka</h3><p>Kisaran harga, jam, dan lokasi ditampilkan dengan jelas.</p></article><article data-reveal><span>03</span><h3>Profil terkurasi</h3><p>Foto dan cerita usaha tersedia dalam satu halaman.</p></article></div></section> : null;
   const gallery = (
-    <section id="galeri" data-profile-section className="ll-gallery">
+    <section className="ll-gallery">
       <ScrollReveal {...revealMotion} className="ll-section-title" delay={0}>
         <div><p className="ll-eyebrow"><span>{layout === 'tema-toko-online' ? 'KATALOG USAHA' : 'CATATAN VISUAL'}</span><i />02</p><h2>{isProduct ? 'Pilihan yang menarik perhatian.' : 'Hasil kerja, dengan cerita.'}</h2><p>{photos.length ? 'Ketuk foto untuk melihat detail lebih dekat.' : 'Foto portofolio belum ditambahkan.'}</p></div>
         <span className="ll-count">{String(photos.length).padStart(2, '0')} <small>FOTO</small></span>
@@ -376,12 +377,12 @@ export default function BusinessProfileClient({ business }: { business: Business
     </div>
   );
   const contact = <section className="ll-contact-band"><div><small>SIAP TERHUBUNG?</small><h2>Mulai percakapan hari ini.</h2></div>{waLink && <a className="ll-primary" href={waLink} target="_blank" rel="noreferrer">Pesan via WhatsApp </a>}</section>;
-  const footer = <footer className="ll-footer"><div className="ll-footer-about">{brand}<p>{business.description || `${business.business_name} menghadirkan produk dan layanan untuk pelanggan.`}</p></div><div className="ll-footer-links"><h3>Jelajahi</h3><button type="button" onClick={() => nav('profil')}>Profil usaha</button><button type="button" onClick={() => nav('informasi')}>Informasi</button>{photos.length > 0 && <button type="button" onClick={() => nav('galeri')}>Galeri</button>}{business.video_url && <button type="button" onClick={() => nav('video')}>Video</button>}</div><div className="ll-footer-hours"><h3>Jam operasional</h3><p>{business.operating_hours || 'Silakan hubungi pemilik usaha untuk jadwal terbaru.'}</p><p>{address}</p></div><div className="ll-footer-contact"><h3>Hubungi usaha</h3>{waLink && <a className="ll-primary" href={waLink} target="_blank" rel="noreferrer">WhatsApp </a>}{business.maps_url && <a href={business.maps_url} target="_blank" rel="noreferrer">Lihat lokasi</a>}<small>© {new Date().getFullYear()} {business.business_name}</small></div></footer>;
+  const footer = <footer className="ll-footer" style={{ backgroundColor: palette.surfaceBg, borderColor: palette.borderColor, color: palette.textMain }}><div className="ll-footer-about">{brand}<p>{business.description || `${business.business_name} menghadirkan produk dan layanan untuk pelanggan.`}</p></div><div className="ll-footer-links"><h3>Jelajahi</h3><button type="button" onClick={() => nav('profil')}>Profil usaha</button><button type="button" onClick={() => nav('informasi')}>Informasi</button><button type="button" onClick={() => nav('galeri')}>Galeri</button><button type="button" onClick={() => nav('video')}>Video</button></div><div className="ll-footer-hours"><h3>Jam operasional</h3><p>{business.operating_hours || 'Silakan hubungi pemilik usaha untuk jadwal terbaru.'}</p><p>{address}</p></div><div className="ll-footer-contact"><h3>Hubungi usaha</h3>{waLink && <a className="ll-primary" href={waLink} target="_blank" rel="noreferrer">WhatsApp</a>}{business.maps_url && <a href={business.maps_url} target="_blank" rel="noreferrer">Lihat lokasi</a>}<small>© {new Date().getFullYear()} {business.business_name}</small></div></footer>;
 
   return <div className="ll-site" data-layout={layout} data-color={color} data-legacy-theme={legacyTheme} style={{ ...cssVars, colorScheme: 'light' }}>
-    <ThemeShell brand={brand} navigation={navigation} actions={actions} hero={hero} category={category} information={information} promises={promises} gallery={gallery} video={video} contact={contact} footer={footer} />
+    <ThemeShell palette={palette} brand={brand} navigation={navigation} actions={actions} hero={hero} category={category} information={information} promises={promises} gallery={gallery} video={video} contact={contact} footer={footer} />
     <button className="ll-customizer-trigger" type="button" onClick={() => setCustomizerOpen((open) => !open)} aria-expanded={customizerOpen}><span>01</span> Tampilan</button>
-    {customizerOpen && <aside className="ll-customizer" aria-label="Theme and color customizer"><div className="ll-customizer-head"><div><small>LIVE PREVIEW</small><h2>Theme & Color</h2></div><button type="button" onClick={() => setCustomizerOpen(false)} aria-label="Tutup panel">×</button></div><label>Layout profil<select value={layout} onChange={(event) => { if (validLayout(event.target.value)) setLayout(event.target.value); }}>{LAYOUTS.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.note}</option>)}</select></label><fieldset><legend>Warna dominan</legend><div className="ll-color-options">{COLORS.map((item) => <button key={item.id} type="button" className={color === item.id ? 'selected' : ''} onClick={() => setColor(item.id)} aria-label={item.name} title={item.name}><i style={{ background: `linear-gradient(135deg,${item.dark} 0 50%,${item.accent} 50% 75%,${item.paper} 75%)` }} /><span>{item.name}</span>{color === item.id && <b>OK</b>}</button>)}</div></fieldset><p className="ll-customizer-foot">Pilihan disimpan di browser ini dan tercermin pada URL.</p></aside>}
+    {customizerOpen && <aside className="ll-customizer" aria-label="Theme and color customizer"><div className="ll-customizer-head"><div><small>LIVE PREVIEW</small><h2>Theme & Color</h2></div><button type="button" onClick={() => setCustomizerOpen(false)} aria-label="Tutup panel">×</button></div><label>Layout profil<select value={layout} onChange={(event) => { if (validLayout(event.target.value)) setLayout(event.target.value); }}>{LAYOUTS.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.note}</option>)}</select></label><fieldset><legend>Warna dominan</legend><div className="ll-color-options">{COLOR_OPTIONS.map((item) => { const spec = THEME_PALETTE[item]; return <button key={item} type="button" className={color === item ? 'selected' : ''} onClick={() => setColor(item)} aria-label={DOMINANT_COLOR_LABELS[item]} title={DOMINANT_COLOR_LABELS[item]}><i style={{ background: `linear-gradient(135deg,${spec.canvasBg} 0 50%,${spec.accentBg} 50% 75%,${spec.surfaceBg} 75%)` }} /><span>{DOMINANT_COLOR_LABELS[item]}</span>{color === item && <b>OK</b>}</button>; })}</div></fieldset><p className="ll-customizer-foot">Pilihan disimpan di browser ini dan tercermin pada URL.</p></aside>}
     {selectedPhoto && <div className="ll-lightbox" role="dialog" aria-modal="true" aria-label="Pratinjau foto usaha" onClick={() => setSelectedPhoto(null)}><button type="button" onClick={() => setSelectedPhoto(null)} aria-label="Tutup pratinjau">×</button><img src={selectedPhoto} alt={`Foto ${business.business_name}`} onClick={(event) => event.stopPropagation()} /></div>}
   </div>;
 }

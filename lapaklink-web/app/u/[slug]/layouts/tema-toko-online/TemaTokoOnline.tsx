@@ -3,7 +3,7 @@ import HeroMedia from '../HeroMedia';
 import type { ProfileHeroProps } from '../types';
 
 export default function TemaTokoOnline(props: ProfileHeroProps) {
-  return <section id="profil" data-profile-section className="ll-layout-toko-online-hero ll-hero">
+  return <section className="ll-layout-toko-online-hero ll-hero">
     <div className="ll-layout-toko-online-shopLabel">LAPAK PILIHAN · KATALOG USAHA</div>
     <HeroMedia {...props} />
     <HeroContent {...props} />

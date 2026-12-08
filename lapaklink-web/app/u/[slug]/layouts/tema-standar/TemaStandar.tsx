@@ -3,7 +3,7 @@ import HeroMedia from '../HeroMedia';
 import type { ProfileHeroProps } from '../types';
 
 export default function TemaStandar(props: ProfileHeroProps) {
-  return <section id="profil" data-profile-section className="ll-layout-standar-hero ll-hero">
+  return <section className="ll-layout-standar-hero ll-hero">
     <div className="ll-layout-standar-glow" aria-hidden="true" />
     <HeroContent {...props} />
     <HeroMedia {...props} />
