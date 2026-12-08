@@ -48,13 +48,13 @@ const LAYOUTS = [
 type LayoutId = (typeof LAYOUTS)[number]['id'];
 
 const COLORS = [
-  { id: 'midnight-blue', name: 'Midnight Blue', dark: '#0F172A', accent: '#38BDF8', paper: '#FFFFFF', soft: '#E0F2FE' },
-  { id: 'burgundy-rose', name: 'Burgundy Rose', dark: '#881337', accent: '#F43F5E', paper: '#FFF1F2', soft: '#FFE4E6' },
-  { id: 'emerald-forest', name: 'Emerald Forest', dark: '#047857', accent: '#34D399', paper: '#F0FDF4', soft: '#A7F3D0' },
-  { id: 'lavender-night', name: 'Lavender Night', dark: '#3B0764', accent: '#C084FC', paper: '#FFFFFF', soft: '#F3E8FF' },
-  { id: 'mocha-cream', name: 'Mocha Cream', dark: '#78350F', accent: '#D6A56D', paper: '#FEF3C7', soft: '#FDE68A' },
-  { id: 'sunset-orange', name: 'Sunset Orange', dark: '#EA580C', accent: '#FB923C', paper: '#FFF7ED', soft: '#FED7AA' },
-  { id: 'monochrome', name: 'Monochrome', dark: '#09090B', accent: '#71717A', paper: '#FFFFFF', soft: '#E4E4E7' },
+  { id: 'midnight-blue', name: 'Midnight Blue', dark: '#0F172A', accent: '#38BDF8', accentText: '#0369A1', ink: '#0B1F35', muted: '#40566E', onAccent: '#082F49', onDark: '#FFFFFF', paper: '#FFFFFF', soft: '#E0F2FE' },
+  { id: 'burgundy-rose', name: 'Burgundy Rose', dark: '#881337', accent: '#F43F5E', accentText: '#BE123C', ink: '#3F0D1E', muted: '#71505A', onAccent: '#4C0519', onDark: '#FFFFFF', paper: '#FFF1F2', soft: '#FFE4E6' },
+  { id: 'emerald-forest', name: 'Emerald Forest', dark: '#047857', accent: '#34D399', accentText: '#047857', ink: '#052E25', muted: '#37584E', onAccent: '#022C22', onDark: '#FFFFFF', paper: '#F0FDF4', soft: '#A7F3D0' },
+  { id: 'lavender-night', name: 'Lavender Night', dark: '#3B0764', accent: '#C084FC', accentText: '#7E22CE', ink: '#261038', muted: '#5D4B69', onAccent: '#2E1065', onDark: '#FFFFFF', paper: '#FFFFFF', soft: '#F3E8FF' },
+  { id: 'mocha-cream', name: 'Mocha Cream', dark: '#78350F', accent: '#D6A56D', accentText: '#78350F', ink: '#271512', muted: '#655446', onAccent: '#271512', onDark: '#FFFFFF', paper: '#FEF3C7', soft: '#FDE68A' },
+  { id: 'sunset-orange', name: 'Sunset Orange', dark: '#9A3412', accent: '#FB923C', accentText: '#C2410C', ink: '#431407', muted: '#754A37', onAccent: '#431407', onDark: '#FFFFFF', paper: '#FFF7ED', soft: '#FED7AA' },
+  { id: 'monochrome', name: 'Monochrome', dark: '#09090B', accent: '#71717A', accentText: '#52525B', ink: '#18181B', muted: '#52525B', onAccent: '#FFFFFF', onDark: '#FFFFFF', paper: '#FFFFFF', soft: '#E4E4E7' },
 ] as const;
 type ColorId = (typeof COLORS)[number]['id'];
 
@@ -243,6 +243,11 @@ export default function BusinessProfileClient({ business }: { business: Business
   const cssVars = {
     '--ll-dark': palette.dark,
     '--ll-accent': palette.accent,
+    '--ll-accent-ink': palette.accentText,
+    '--ll-ink': palette.ink,
+    '--ll-muted': palette.muted,
+    '--ll-on-accent': palette.onAccent,
+    '--ll-on-dark': palette.onDark,
     '--ll-paper': palette.paper,
     '--ll-soft': palette.soft,
     '--ll-page': `color-mix(in srgb, ${palette.dark} 8%, ${palette.soft})`,
