@@ -51,13 +51,23 @@ type LayoutId = (typeof LAYOUTS)[number]['id'];
 const COLORS = [
   { id: 'midnight-blue', name: 'Midnight Blue', dark: '#0F172A', accent: '#38BDF8', accentText: '#0369A1', ink: '#0B1F35', muted: '#40566E', onAccent: '#082F49', onDark: '#FFFFFF', paper: '#FFFFFF', soft: '#E0F2FE' },
   { id: 'burgundy-rose', name: 'Burgundy Rose', dark: '#881337', accent: '#F43F5E', accentText: '#BE123C', ink: '#3F0D1E', muted: '#71505A', onAccent: '#4C0519', onDark: '#FFFFFF', paper: '#FFF1F2', soft: '#FFE4E6' },
-  { id: 'emerald-forest', name: 'Emerald Forest', dark: '#047857', accent: '#34D399', accentText: '#047857', ink: '#052E25', muted: '#37584E', onAccent: '#022C22', onDark: '#FFFFFF', paper: '#F0FDF4', soft: '#A7F3D0' },
+  { id: 'emerald-forest', name: 'Emerald Forest', dark: '#047857', accent: '#A7F3D0', accentText: '#047857', ink: '#052E25', muted: '#37584E', onAccent: '#022C22', onDark: '#FFFFFF', paper: '#F0FDF4', soft: '#A7F3D0' },
   { id: 'lavender-night', name: 'Lavender Night', dark: '#3B0764', accent: '#C084FC', accentText: '#7E22CE', ink: '#261038', muted: '#5D4B69', onAccent: '#2E1065', onDark: '#FFFFFF', paper: '#FFFFFF', soft: '#F3E8FF' },
   { id: 'mocha-cream', name: 'Mocha Cream', dark: '#78350F', accent: '#D6A56D', accentText: '#78350F', ink: '#271512', muted: '#655446', onAccent: '#271512', onDark: '#FFFFFF', paper: '#FEF3C7', soft: '#FDE68A' },
-  { id: 'sunset-orange', name: 'Sunset Orange', dark: '#9A3412', accent: '#FB923C', accentText: '#C2410C', ink: '#431407', muted: '#754A37', onAccent: '#431407', onDark: '#FFFFFF', paper: '#FFF7ED', soft: '#FED7AA' },
+  { id: 'sunset-orange', name: 'Sunset Orange', dark: '#431407', accent: '#EA580C', accentText: '#C2410C', ink: '#431407', muted: '#754A37', onAccent: '#431407', onDark: '#FFFFFF', paper: '#FFF7ED', soft: '#FED7AA' },
   { id: 'monochrome', name: 'Monochrome', dark: '#09090B', accent: '#71717A', accentText: '#52525B', ink: '#18181B', muted: '#52525B', onAccent: '#FFFFFF', onDark: '#FFFFFF', paper: '#FFFFFF', soft: '#E4E4E7' },
 ] as const;
 type ColorId = (typeof COLORS)[number]['id'];
+type RevealMotion = { distance: number; duration: number; ease: [number, number, number, number] };
+const REVEAL_MOTIONS: Record<LayoutId, RevealMotion> = {
+  'tema-standar': { distance: 20, duration: 0.45, ease: [0.25, 1, 0.5, 1] },
+  'tema-elegan': { distance: 26, duration: 0.65, ease: [0.22, 1, 0.36, 1] },
+  'tema-hangat': { distance: 30, duration: 0.55, ease: [0.2, 0.8, 0.2, 1] },
+  'tema-natural': { distance: 24, duration: 0.55, ease: [0.22, 1, 0.36, 1] },
+  'tema-toko-online': { distance: 18, duration: 0.42, ease: [0.25, 1, 0.5, 1] },
+  'tema-ramai-gaul': { distance: 30, duration: 0.5, ease: [0.18, 1, 0.35, 1] },
+  'tema-rapi-grid': { distance: 22, duration: 0.45, ease: [0.25, 1, 0.5, 1] },
+};
 
 function getBusinessOpenStatus(hours: string): boolean | null {
   const text = (hours || '').toLowerCase();
@@ -134,9 +144,9 @@ export default function BusinessProfileClient({ business }: { business: Business
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [activeSection, setActiveSection] = useState('profil');
-  const [darkMode, setDarkMode] = useState(false);
   const [navPill, setNavPill] = useState({ left: 0, width: 0 });
   const palette = COLORS.find((item) => item.id === color) || COLORS[0];
+  const revealMotion = REVEAL_MOTIONS[layout];
   const [shopSearch, setShopSearch] = useState('');
   const [isOpen, setIsOpen] = useState<boolean | null>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -155,22 +165,6 @@ export default function BusinessProfileClient({ business }: { business: Business
     }, 0);
     return () => window.clearTimeout(timer);
   }, [business.slug, business.theme]);
-
-  useEffect(() => {
-    const previousBackground = document.body.style.background;
-    document.body.style.background = darkMode ? palette.dark : palette.soft;
-    return () => { document.body.style.background = previousBackground; };
-  }, [darkMode, palette.dark, palette.soft]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDarkMode(window.localStorage.getItem(`lapaklink:${business.slug}:mode`) === 'dark'), 0);
-    return () => window.clearTimeout(timer);
-  }, [business.slug]);
-
-  useEffect(() => {
-    if (!preferencesReady) return;
-    window.localStorage.setItem(`lapaklink:${business.slug}:mode`, darkMode ? 'dark' : 'light');
-  }, [darkMode, preferencesReady, business.slug]);
 
   useEffect(() => {
     if (!preferencesReady) return;
@@ -244,17 +238,17 @@ export default function BusinessProfileClient({ business }: { business: Business
   const cssVars = {
     '--ll-dark': palette.dark,
     '--ll-accent': palette.accent,
-    '--ll-accent-ink': darkMode ? palette.accent : palette.accentText,
-    '--ll-ink': darkMode ? '#F8FAFC' : palette.ink,
-    '--ll-muted': darkMode ? '#CBD5E1' : palette.muted,
+    '--ll-accent-ink': palette.accentText,
+    '--ll-ink': palette.ink,
+    '--ll-muted': palette.muted,
     '--ll-on-accent': palette.onAccent,
     '--ll-on-dark': palette.onDark,
     '--ll-paper': palette.paper,
     '--ll-soft': palette.soft,
-    '--ll-page': darkMode ? `color-mix(in srgb, ${palette.dark} 28%, #09090B)` : `color-mix(in srgb, ${palette.dark} 5%, ${palette.paper})`,
-    '--ll-surface': darkMode ? `color-mix(in srgb, ${palette.dark} 70%, #18181B)` : palette.paper,
-    '--ll-card': darkMode ? `color-mix(in srgb, ${palette.dark} 52%, #27272A)` : `color-mix(in srgb, ${palette.paper} 94%, ${palette.soft})`,
-    '--ll-line': darkMode ? '#ffffff35' : `color-mix(in srgb, ${palette.dark} 18%, transparent)`,
+    '--ll-page': `color-mix(in srgb, ${palette.dark} 5%, ${palette.paper})`,
+    '--ll-surface': palette.paper,
+    '--ll-card': `color-mix(in srgb, ${palette.paper} 94%, ${palette.soft})`,
+    '--ll-line': `color-mix(in srgb, ${palette.dark} 18%, transparent)`,
     '--ll-page-glow': `color-mix(in srgb, ${palette.accent} 24%, transparent)`,
   } as CSSProperties;
   const heroProps = {
@@ -307,12 +301,12 @@ export default function BusinessProfileClient({ business }: { business: Business
   const brand = <a className="ll-brand" href="#profil" onClick={(event) => { event.preventDefault(); nav('profil'); }} aria-label="LapakLink beranda"><span className="ll-brand-mark">L</span><span>LapakLink<small>PROFIL USAHA</small></span></a>;
   const navItems: [string, string][] = [['profil', 'Profil'], ['informasi', 'Informasi'], ['galeri', layout === 'tema-toko-online' ? 'Katalog' : 'Galeri'], ['video', 'Video']];
   const navigation = <nav className="ll-nav" aria-label="Navigasi profil" ref={navRef}><span className="ll-nav-pill" aria-hidden="true" style={{ transform: `translateX(${navPill.left}px)`, width: navPill.width }} />{navItems.map(([id, label]) => <button key={id} data-section={id} className={activeSection === id ? 'is-active' : ''} onClick={() => nav(id)} type="button">{label}</button>)}</nav>;
-  const actions = <>{layout === 'tema-rapi-grid' && <span className={`ll-open-status ${isOpen === true ? 'is-open' : isOpen === false ? 'is-closed' : ''}`}>{isOpen === true ? 'BUKA SEKARANG' : isOpen === false ? 'SEDANG TUTUP' : 'JAM OPERASIONAL'}</span>}{layout === 'tema-toko-online' && <div className="ll-shop-search"><input value={shopSearch} onChange={(event) => setShopSearch(event.target.value)} placeholder="Cari profil, harga, lokasi..." aria-label="Cari informasi profil" />{searchMatches.length > 0 && <div className="ll-shop-search-results">{searchMatches.map((match) => <button key={match.section} type="button" onClick={() => { nav(match.section); setShopSearch(''); }}>{match.title}</button>)}</div>}</div>}<button className="ll-mode-toggle" type="button" onClick={() => setDarkMode((value) => !value)} aria-label={darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}>{darkMode ? 'Mode terang' : 'Mode gelap'}</button>{business.maps_url && <a href={business.maps_url} target="_blank" rel="noreferrer">Lihat lokasi</a>}<button type="button" onClick={copyLink}>{copied ? 'Tersalin' : 'Salin link'}</button></>;
+  const actions = <>{layout === 'tema-rapi-grid' && <span className={`ll-open-status ${isOpen === true ? 'is-open' : isOpen === false ? 'is-closed' : ''}`}>{isOpen === true ? 'BUKA SEKARANG' : isOpen === false ? 'SEDANG TUTUP' : 'JAM OPERASIONAL'}</span>}{layout === 'tema-toko-online' && <div className="ll-shop-search"><input value={shopSearch} onChange={(event) => setShopSearch(event.target.value)} placeholder="Cari profil, harga, lokasi..." aria-label="Cari informasi profil" />{searchMatches.length > 0 && <div className="ll-shop-search-results">{searchMatches.map((match) => <button key={match.section} type="button" onClick={() => { nav(match.section); setShopSearch(''); }}>{match.title}</button>)}</div>}</div>}{business.maps_url && <a href={business.maps_url} target="_blank" rel="noreferrer">Lihat lokasi</a>}<button type="button" onClick={copyLink}>{copied ? 'Tersalin' : 'Salin link'}</button></>;
   const hero = <HeroLayout {...heroProps} />;
   const category = layout === 'tema-toko-online' ? <nav className="ll-category-strip" aria-label="Akses cepat"><button type="button" onClick={() => nav('galeri')}><span>01</span><b>{isProduct ? 'Katalog' : 'Portofolio'}</b></button><button type="button" onClick={() => nav('informasi')}><span>02</span><b>Kisaran harga</b></button><button type="button" onClick={() => nav('informasi')}><span>03</span><b>Jam layanan</b></button><button type="button" onClick={() => nav('informasi')}><span>04</span><b>Lokasi usaha</b></button></nav> : null;
   const information = (
     <div className="ll-information">
-      <ScrollReveal className="ll-section-intro" delay={0}>
+      <ScrollReveal {...revealMotion} className="ll-section-intro" delay={0}>
         <p className="ll-eyebrow"><span>INFORMASI USAHA</span><i />01</p>
         <h2>Hal penting,<br /><em>langsung terlihat.</em></h2>
         <p>Rencanakan kunjungan atau hubungi pemilik usaha dengan informasi berikut.</p>
@@ -323,12 +317,12 @@ export default function BusinessProfileClient({ business }: { business: Business
           <><small>{isProduct ? 'JAM OPERASIONAL' : 'JADWAL LAYANAN'}</small><strong>{business.operating_hours || 'Hubungi pemilik'}</strong><i>Silakan pastikan jadwal sebelum berkunjung</i></>,
           <><small>ALAMAT / AREA LAYANAN</small><strong>{address || 'Informasi lokasi tersedia melalui pemilik'}</strong>{business.maps_url ? <a href={business.maps_url} target="_blank" rel="noreferrer">Buka Google Maps</a> : <i>Hubungi untuk detail lokasi</i>}</>,
         ].map((content, index) => (
-          <ScrollReveal className="ll-fact-reveal" delay={0.08 * (index + 1)} key={index}>
+          <ScrollReveal {...revealMotion} className="ll-fact-reveal" delay={0.08 * (index + 1)} key={index}>
             <article data-reveal><span className="ll-fact-icon">0{index + 1}</span>{content}</article>
           </ScrollReveal>
         ))}
       </div>
-      <ScrollReveal className="ll-info-note" delay={0.24}>
+      <ScrollReveal {...revealMotion} className="ll-info-note" delay={0.24}>
         <span>INFO</span>
         <p><b>Butuh bantuan lebih lanjut?</b> Pemilik usaha siap membantu menjawab pertanyaan dan kebutuhan Anda.</p>
         {waLink && <a href={waLink} target="_blank" rel="noreferrer">Hubungi usaha</a>}
@@ -338,7 +332,7 @@ export default function BusinessProfileClient({ business }: { business: Business
   const promises = layout === 'tema-rapi-grid' ? <section className="ll-promises" id="keunggulan"><div className="ll-section-title" data-reveal><div><p className="ll-eyebrow"><span>JANJI KAMI</span><i />04</p><h2>Keunggulan kami.</h2><p>Layanan yang jelas, mudah dijangkau, dan langsung dari pemilik usaha.</p></div></div><div className="ll-promise-grid"><article data-reveal><span>01</span><h3>Kontak langsung</h3><p>Hubungi pemilik usaha melalui WhatsApp.</p></article><article data-reveal><span>02</span><h3>Informasi terbuka</h3><p>Kisaran harga, jam, dan lokasi ditampilkan dengan jelas.</p></article><article data-reveal><span>03</span><h3>Profil terkurasi</h3><p>Foto dan cerita usaha tersedia dalam satu halaman.</p></article></div></section> : null;
   const gallery = (
     <section id="galeri" data-profile-section className="ll-gallery">
-      <ScrollReveal className="ll-section-title" delay={0}>
+      <ScrollReveal {...revealMotion} className="ll-section-title" delay={0}>
         <div><p className="ll-eyebrow"><span>{layout === 'tema-toko-online' ? 'KATALOG USAHA' : 'CATATAN VISUAL'}</span><i />02</p><h2>{isProduct ? 'Pilihan yang menarik perhatian.' : 'Hasil kerja, dengan cerita.'}</h2><p>{photos.length ? 'Ketuk foto untuk melihat detail lebih dekat.' : 'Foto portofolio belum ditambahkan.'}</p></div>
         <span className="ll-count">{String(photos.length).padStart(2, '0')} <small>FOTO</small></span>
       </ScrollReveal>
@@ -348,7 +342,7 @@ export default function BusinessProfileClient({ business }: { business: Business
           <button type="button" onClick={() => scrollGallery(1)} aria-label="Foto berikutnya">&gt;</button>
         </div>
       )}
-      <ScrollReveal ref={galleryRailRef} className={`ll-gallery-grid count-${photos.length}`} delay={0.08}>
+      <ScrollReveal {...revealMotion} ref={galleryRailRef} className={`ll-gallery-grid count-${photos.length}`} delay={0.08}>
         {galleryItems.map(({ url: photo, index }) => (
           <button key={`${photo}-${index}`} data-reveal type="button" onClick={() => setSelectedPhoto(photo)} aria-label={`Perbesar foto ${index + 1}`}>
             <img src={photo} alt={`${business.business_name} - portofolio ${index + 1}`} loading="lazy" />
@@ -363,14 +357,14 @@ export default function BusinessProfileClient({ business }: { business: Business
   );
   const video = (
     <div className="ll-video">
-      <ScrollReveal className="ll-section-title" delay={0}>
+      <ScrollReveal {...revealMotion} className="ll-section-title" delay={0}>
         <div><p className="ll-eyebrow"><span>KENALI LEBIH DEKAT</span><i />03</p><h2>Cerita di balik usaha.</h2><p>Video singkat untuk mengenal produk dan layanan kami.</p></div>
       </ScrollReveal>
       <div className="ll-video-content">
-        <ScrollReveal className="ll-video-frame" delay={0.08}>
+        <ScrollReveal {...revealMotion} className="ll-video-frame" delay={0.08}>
           {business.video_url ? videoEmbed ? <iframe src={videoEmbed} title={`Video ${business.business_name}`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /> : <video src={business.video_url} controls playsInline /> : <div className="ll-video-empty">Video profil belum ditambahkan</div>}
         </ScrollReveal>
-        <ScrollReveal className="ll-video-summary" delay={0.16}>
+        <ScrollReveal {...revealMotion} className="ll-video-summary" delay={0.16}>
           <small>CATATAN USAHA</small>
           <h3>{business.business_name}</h3>
           <p>{business.description || 'Kenali lebih dekat produk dan layanan dari usaha lokal ini.'}</p>
@@ -384,10 +378,10 @@ export default function BusinessProfileClient({ business }: { business: Business
   const contact = <section className="ll-contact-band"><div><small>SIAP TERHUBUNG?</small><h2>Mulai percakapan hari ini.</h2></div>{waLink && <a className="ll-primary" href={waLink} target="_blank" rel="noreferrer">Pesan via WhatsApp </a>}</section>;
   const footer = <footer className="ll-footer"><div className="ll-footer-about">{brand}<p>{business.description || `${business.business_name} menghadirkan produk dan layanan untuk pelanggan.`}</p></div><div className="ll-footer-links"><h3>Jelajahi</h3><button type="button" onClick={() => nav('profil')}>Profil usaha</button><button type="button" onClick={() => nav('informasi')}>Informasi</button>{photos.length > 0 && <button type="button" onClick={() => nav('galeri')}>Galeri</button>}{business.video_url && <button type="button" onClick={() => nav('video')}>Video</button>}</div><div className="ll-footer-hours"><h3>Jam operasional</h3><p>{business.operating_hours || 'Silakan hubungi pemilik usaha untuk jadwal terbaru.'}</p><p>{address}</p></div><div className="ll-footer-contact"><h3>Hubungi usaha</h3>{waLink && <a className="ll-primary" href={waLink} target="_blank" rel="noreferrer">WhatsApp </a>}{business.maps_url && <a href={business.maps_url} target="_blank" rel="noreferrer">Lihat lokasi</a>}<small>© {new Date().getFullYear()} {business.business_name}</small></div></footer>;
 
-  return <div className="ll-site" data-layout={layout} data-mode={darkMode ? 'dark' : 'light'} data-legacy-theme={legacyTheme} style={cssVars}>
+  return <div className="ll-site" data-layout={layout} data-color={color} data-legacy-theme={legacyTheme} style={{ ...cssVars, colorScheme: 'light' }}>
     <ThemeShell brand={brand} navigation={navigation} actions={actions} hero={hero} category={category} information={information} promises={promises} gallery={gallery} video={video} contact={contact} footer={footer} />
     <button className="ll-customizer-trigger" type="button" onClick={() => setCustomizerOpen((open) => !open)} aria-expanded={customizerOpen}><span>01</span> Tampilan</button>
-    {customizerOpen && <aside className="ll-customizer" aria-label="Theme and color customizer"><div className="ll-customizer-head"><div><small>LIVE PREVIEW</small><h2>Theme & Color</h2></div><button type="button" onClick={() => setCustomizerOpen(false)} aria-label="Tutup panel">×</button></div><button className="ll-customizer-mode" type="button" onClick={() => setDarkMode((value) => !value)}>{darkMode ? 'Beralih ke Light Mode' : 'Beralih ke Dark Mode'}</button><label>Layout profil<select value={layout} onChange={(event) => { if (validLayout(event.target.value)) setLayout(event.target.value); }}>{LAYOUTS.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.note}</option>)}</select></label><fieldset><legend>Warna dominan</legend><div className="ll-color-options">{COLORS.map((item) => <button key={item.id} type="button" className={color === item.id ? 'selected' : ''} onClick={() => setColor(item.id)} aria-label={item.name} title={item.name}><i style={{ background: `linear-gradient(135deg,${item.dark} 0 50%,${item.accent} 50% 75%,${item.paper} 75%)` }} /><span>{item.name}</span>{color === item.id && <b>OK</b>}</button>)}</div></fieldset><p className="ll-customizer-foot">Pilihan disimpan di browser ini dan tercermin pada URL.</p></aside>}
+    {customizerOpen && <aside className="ll-customizer" aria-label="Theme and color customizer"><div className="ll-customizer-head"><div><small>LIVE PREVIEW</small><h2>Theme & Color</h2></div><button type="button" onClick={() => setCustomizerOpen(false)} aria-label="Tutup panel">×</button></div><label>Layout profil<select value={layout} onChange={(event) => { if (validLayout(event.target.value)) setLayout(event.target.value); }}>{LAYOUTS.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.note}</option>)}</select></label><fieldset><legend>Warna dominan</legend><div className="ll-color-options">{COLORS.map((item) => <button key={item.id} type="button" className={color === item.id ? 'selected' : ''} onClick={() => setColor(item.id)} aria-label={item.name} title={item.name}><i style={{ background: `linear-gradient(135deg,${item.dark} 0 50%,${item.accent} 50% 75%,${item.paper} 75%)` }} /><span>{item.name}</span>{color === item.id && <b>OK</b>}</button>)}</div></fieldset><p className="ll-customizer-foot">Pilihan disimpan di browser ini dan tercermin pada URL.</p></aside>}
     {selectedPhoto && <div className="ll-lightbox" role="dialog" aria-modal="true" aria-label="Pratinjau foto usaha" onClick={() => setSelectedPhoto(null)}><button type="button" onClick={() => setSelectedPhoto(null)} aria-label="Tutup pratinjau">×</button><img src={selectedPhoto} alt={`Foto ${business.business_name}`} onClick={(event) => event.stopPropagation()} /></div>}
   </div>;
 }
