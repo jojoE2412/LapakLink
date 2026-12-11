@@ -51,6 +51,7 @@ const LAYOUTS = [
 type LayoutId = (typeof LAYOUTS)[number]['id'];
 
 const COLOR_OPTIONS = Object.keys(THEME_PALETTE) as DominantColorKey[];
+const ENABLE_WEB_THEME_CUSTOMIZER = false;
 type ColorId = DominantColorKey;
 type RevealMotion = { distance: number; duration: number; ease: [number, number, number, number] };
 const REVEAL_MOTIONS: Record<LayoutId, RevealMotion> = {
@@ -321,8 +322,10 @@ export default function BusinessProfileClient({ business, profileText }: Busines
   };
   return <div className="ll-site" data-layout={layout} data-color={color} data-legacy-theme={legacyTheme} style={{ ...cssVars, colorScheme: 'light' }}>
     <ThemeShell palette={palette} brand={brand} navigation={navigation} actions={actions} hero={hero} content={templateContent} onPhotoClick={setSelectedPhoto} onNavigate={nav} onGalleryScroll={scrollGallery} galleryRailRef={galleryRailRef} revealMotion={revealMotion} />
-    <button className="ll-customizer-trigger" type="button" onClick={() => setCustomizerOpen((open) => !open)} aria-expanded={customizerOpen}><span>01</span> Tampilan</button>
-    {customizerOpen && <aside className="ll-customizer" aria-label="Theme and color customizer"><div className="ll-customizer-head"><div><small>LIVE PREVIEW</small><h2>Theme & Color</h2></div><button type="button" onClick={() => setCustomizerOpen(false)} aria-label="Tutup panel">×</button></div><label>Layout profil<select value={layout} onChange={(event) => { if (validLayout(event.target.value)) setLayout(event.target.value); }}>{LAYOUTS.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.note}</option>)}</select></label><fieldset><legend>Warna dominan</legend><div className="ll-color-options">{COLOR_OPTIONS.map((item) => { const spec = THEME_PALETTE[item]; return <button key={item} type="button" className={color === item ? 'selected' : ''} onClick={() => setColor(item)} aria-label={DOMINANT_COLOR_LABELS[item]} title={DOMINANT_COLOR_LABELS[item]}><i style={{ background: `linear-gradient(135deg,${spec.canvasBg} 0 50%,${spec.accentBg} 50% 75%,${spec.surfaceBg} 75%)` }} /><span>{DOMINANT_COLOR_LABELS[item]}</span>{color === item && <b>OK</b>}</button>; })}</div></fieldset><p className="ll-customizer-foot">Pilihan disimpan di browser ini dan tercermin pada URL.</p></aside>}
+    {ENABLE_WEB_THEME_CUSTOMIZER && <>
+      <button className="ll-customizer-trigger" type="button" onClick={() => setCustomizerOpen((open) => !open)} aria-expanded={customizerOpen}><span>01</span> Tampilan</button>
+      {customizerOpen && <aside className="ll-customizer" aria-label="Theme and color customizer"><div className="ll-customizer-head"><div><small>LIVE PREVIEW</small><h2>Theme & Color</h2></div><button type="button" onClick={() => setCustomizerOpen(false)} aria-label="Tutup panel">×</button></div><label>Layout profil<select value={layout} onChange={(event) => { if (validLayout(event.target.value)) setLayout(event.target.value); }}>{LAYOUTS.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.note}</option>)}</select></label><fieldset><legend>Warna dominan</legend><div className="ll-color-options">{COLOR_OPTIONS.map((item) => { const spec = THEME_PALETTE[item]; return <button key={item} type="button" className={color === item ? 'selected' : ''} onClick={() => setColor(item)} aria-label={DOMINANT_COLOR_LABELS[item]} title={DOMINANT_COLOR_LABELS[item]}><i style={{ background: `linear-gradient(135deg,${spec.canvasBg} 0 50%,${spec.accentBg} 50% 75%,${spec.surfaceBg} 75%)` }} /><span>{DOMINANT_COLOR_LABELS[item]}</span>{color === item && <b>OK</b>}</button>; })}</div></fieldset><p className="ll-customizer-foot">Pilihan disimpan di browser ini dan tercermin pada URL.</p></aside>}
+    </>}
     {selectedPhoto && <div className="ll-lightbox" role="dialog" aria-modal="true" aria-label="Pratinjau foto usaha" onClick={() => setSelectedPhoto(null)}><button type="button" onClick={() => setSelectedPhoto(null)} aria-label="Tutup pratinjau">×</button><img src={selectedPhoto} alt={`Foto ${business.business_name}`} onClick={(event) => event.stopPropagation()} /></div>}
   </div>;
 }
