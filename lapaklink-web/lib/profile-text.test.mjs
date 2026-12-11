@@ -36,7 +36,7 @@ function makeOpenRouterResponse(result, { fenced = false } = {}) {
   return new Response(JSON.stringify({
     choices: [{
       message: {
-        content: fenced ? `\`\`\`json\n${content}\n\`\`\`` : content,
+        content: fenced ? `Hasil:\n\`\`\`json\n${content}\n\`\`\`\nSelesai.` : content,
       },
     }],
   }), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -135,7 +135,12 @@ test('uses OpenRouter JSON output and caches an identical profile request', asyn
   };
   globalThis.fetch = async (url, options) => {
     requestRecords.push({ url: String(url), options });
-    return makeOpenRouterResponse(makeAiResult(), { fenced: true });
+    return makeOpenRouterResponse(
+      makeAiResult({
+        enriched_description: 'Kedai Uji menyediakan kopi dan roti {menu pilihan} di Bandung.',
+      }),
+      { fenced: true },
+    );
   };
   const input = makeInput({
     businessName: 'Kedai Uji',
@@ -157,7 +162,7 @@ test('uses OpenRouter JSON output and caches an identical profile request', asyn
     assert.equal(options.headers['HTTP-Referer'], 'https://lapak-link.vercel.app');
     assert.equal(options.headers['X-Title'], 'LapakLink');
     assert.equal(requestBody.model, 'openrouter/test-model');
-    assert.deepEqual(requestBody.response_format, { type: 'json_object' });
+    assert.equal(Object.hasOwn(requestBody, 'response_format'), false);
     assert.equal(requestBody.temperature, 0.3);
     assert.equal(requestBody.max_tokens, 650);
     assert.deepEqual(requestedTimeouts, [20000]);
@@ -177,7 +182,7 @@ test('uses OpenRouter JSON output and caches an identical profile request', asyn
     assert.equal(first.operatingHours, 'Senin, Rabu, Jumat · 09.00–21.00 · Hari lainnya tutup');
     assert.equal(first.priceRange, 'Rp 50.000–Rp 100.000');
     assert.equal(first.address, 'Jl. Merdeka No. 10, Bandung');
-    assert.equal(first.description, 'Kedai Uji menyediakan kopi dan roti untuk pelanggan di Bandung.');
+    assert.equal(first.description, 'Kedai Uji menyediakan kopi dan roti {menu pilihan} di Bandung.');
     assert.equal(first.tagline, 'Kopi dan roti untuk menemani hari.');
     assert.deepEqual(second, first);
   } finally {
@@ -216,7 +221,7 @@ test('returns source fields and logs when OpenRouter fails', async () => {
   process.env.OPENROUTER_MODEL = 'openrouter/failure-test';
   globalThis.fetch = async () => {
     fetchCount += 1;
-    return new Response('unavailable', { status: 503 });
+    return new Response('{"error":{"message":"model rejected unsupported response option"}}', { status: 400 });
   };
   console.error = (message) => loggedErrors.push(String(message));
   const input = makeInput({ businessName: 'OpenRouter failure case' });
@@ -230,7 +235,9 @@ test('returns source fields and logs when OpenRouter fails', async () => {
     assert.equal(result.address, input.address);
     assert.equal(result.informationSummary, '');
     assert.ok(loggedErrors.some((message) =>
-      message.includes('model "openrouter/failure-test"') && message.includes('HTTP 503'),
+      message.includes('model "openrouter/failure-test"') &&
+      message.includes('HTTP 400') &&
+      message.includes('model rejected unsupported response option'),
     ));
     assert.equal(fetchCount, 1);
   } finally {
