@@ -218,6 +218,7 @@ export default function BusinessProfileClient({ business, profileText }: Busines
   } as CSSProperties;
   const heroProps = {
     businessName: business.business_name,
+    tagline: profileText.tagline,
     description: profileText.description,
     location: profileText.location || address,
     priceRange: profileText.priceRange,

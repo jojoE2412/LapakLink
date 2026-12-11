@@ -1,8 +1,11 @@
 const { getProfileEnricher } = require('./profile-enrichment-context');
 
 const BOT_REWRITE_INSTRUCTIONS = [
+  'Gunakan tepat skema JSON dengan key enriched_tagline (maksimal 8 kata), description (2-3 kalimat), address, operating_hours, price_range, dan section_summaries berisi information, photo_captions (array), video. Jangan mengganti nama key atau menambah key.',
   'Untuk profil yang diproses lewat Telegram, tulis ulang deskripsi mentah menjadi kalimat promosi yang rapi dan berbeda susunannya, bukan sekadar mengubah kapitalisasi/tanda baca.',
-  'Rapi-kan jam ke format 08.00 - 17.00 WIB, harga ke format Mulai Rp 15.000, dan alamat ke ejaan yang mudah dibaca tanpa mengubah fakta input.',
+  'Tulis description dalam Bahasa Indonesia yang profesional dan persuasif tanpa menambah fakta. Rapikan address tanpa menebak bagian yang tidak tersedia, operating_hours ke format seperti Setiap Hari, 08.00 - 17.00 WIB, dan price_range ke format seperti Mulai Rp 15.000 atau Rp 20.000 - Rp 75.000. Gunakan pemisah ribuan titik dan pertahankan fakta input.',
+  'Ringkasan information harus berdasarkan fakta; photo_captions berupa array caption netral tanpa klaim melihat foto; video kosong jika profil tidak memiliki video.',
+  'Ikuti satu contoh konversi Before -> After pada system prompt utama dan jangan mengembalikan salinan teks mentah.',
 ].join(' ');
 
 function getOpenRouterModel() {

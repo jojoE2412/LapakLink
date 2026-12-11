@@ -1,5 +1,6 @@
 export interface ProfileHeroProps {
   businessName: string;
+  tagline: string;
   description: string;
   location: string;
   priceRange: string;

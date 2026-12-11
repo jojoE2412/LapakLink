@@ -77,8 +77,15 @@ test('enriches Telegram business input with a bounded timeout', async () => {
       hasVideo: false,
     });
     assert.equal(receivedOptions.timeoutMs, 20000);
+    assert.match(receivedOptions.additionalInstructions, /enriched_tagline/);
+    assert.match(receivedOptions.additionalInstructions, /maksimal 8 kata/);
+    assert.match(receivedOptions.additionalInstructions, /2-3 kalimat/);
+    assert.match(receivedOptions.additionalInstructions, /operating_hours/);
+    assert.match(receivedOptions.additionalInstructions, /photo_captions/);
     assert.match(receivedOptions.additionalInstructions, /tulis ulang deskripsi mentah/);
+    assert.match(receivedOptions.additionalInstructions, /Before -> After/);
     assert.match(receivedOptions.additionalInstructions, /08\.00 - 17\.00 WIB/);
+    assert.match(receivedOptions.additionalInstructions, /Rp 20\.000 - Rp 75\.000/);
     assert.equal(sentMessages.length, 1);
     assert.match(sentMessages[0][1], /Sedang merapikan/);
   } finally {

@@ -45,10 +45,10 @@ function makeOpenRouterResponse(result, { fenced = false, content, reasoning } =
 
 function makeAiResult(overrides = {}) {
   return {
-    formatted_schedule: 'Senin, Rabu, Jumat · 09.00–21.00 · Hari lainnya tutup',
-    formatted_price: 'Rp 50.000–Rp 100.000',
-    formatted_address: 'Jl. Merdeka No. 10, Bandung',
-    enriched_description: 'Kedai Uji menyediakan kopi dan roti untuk pelanggan di Bandung.',
+    operating_hours: 'Senin, Rabu, Jumat · 09.00–21.00 · Hari lainnya tutup',
+    price_range: 'Rp 50.000–Rp 100.000',
+    address: 'Jl. Merdeka No. 10, Bandung',
+    description: 'Kedai Uji menyediakan kopi dan roti untuk pelanggan di Bandung.',
     enriched_tagline: 'Kopi dan roti untuk menemani hari.',
     section_summaries: {
       information: 'Buka Senin, Rabu, dan Jumat; kisaran harga Rp 50.000–Rp 100.000.',
@@ -170,9 +170,15 @@ test('uses OpenRouter JSON output and caches an identical profile request', asyn
     assert.deepEqual(requestedTimeouts, [20000]);
     assert.equal(requestBody.messages[0].role, 'system');
     assert.match(requestBody.messages[0].content, /objek JSON valid/);
-    assert.match(requestBody.messages[0].content, /Jangan menyalin deskripsi mentah/);
-    assert.match(requestBody.messages[0].content, /jualan nasi enak murah/);
-    assert.match(requestBody.messages[0].content, /Mulai Rp 15\.000/);
+    assert.match(requestBody.messages[0].content, /enriched_tagline/);
+    assert.match(requestBody.messages[0].content, /maksimal 8 kata/);
+    assert.match(requestBody.messages[0].content, /2-3 kalimat/);
+    assert.match(requestBody.messages[0].content, /operating_hours/);
+    assert.match(requestBody.messages[0].content, /photo_captions/);
+    assert.match(requestBody.messages[0].content, /Before -> After/);
+    assert.match(requestBody.messages[0].content, /benarin motor rusak, ganti oli, tambal ban/);
+    assert.match(requestBody.messages[0].content, /Servis ringan tersedia mulai Rp 35\.000/);
+    assert.match(requestBody.messages[0].content, /Rp 20\.000 - Rp 75\.000/);
     assert.deepEqual(promptData, {
       business_name: input.businessName,
       business_type: input.businessType,
@@ -490,6 +496,36 @@ test('parses saved AI profile JSON and rejects incomplete stored results', () =>
     tagline: '',
   });
   assert.equal(parseStoredProfileText({ ...stored, priceRange: undefined }), null);
+});
+
+test('parses canonical stored AI schema for profile rendering', () => {
+  const stored = {
+    enriched_tagline: 'Kopi dan roti untuk menemani hari',
+    description: 'Kedai Uji menyajikan kopi dan roti. Nikmati pilihan yang tersedia di Bandung.',
+    address: 'Jl. Merdeka No. 10, Bandung',
+    operating_hours: 'Setiap Hari, 08.00 - 17.00 WIB',
+    price_range: 'Mulai Rp 15.000',
+    section_summaries: {
+      information: 'Kedai Uji menyediakan kopi dan roti di Bandung.',
+      photo_captions: ['Pilihan kopi Kedai Uji.'],
+      video: 'Kenali Kedai Uji dan pilihan kopinya.',
+    },
+  };
+  const input = makeInput();
+  const profileText = parseStoredProfileText(stored);
+
+  assert.deepEqual(profileText, {
+    description: stored.description,
+    address: stored.address,
+    location: stored.address,
+    operatingHours: stored.operating_hours,
+    priceRange: stored.price_range,
+    informationSummary: stored.section_summaries.information,
+    photoCaptions: stored.section_summaries.photo_captions,
+    videoSummary: stored.section_summaries.video,
+    tagline: stored.enriched_tagline,
+  });
+  assert.equal(hasMeaningfulProfileEnrichment(profileText, input), true);
 });
 
 test('rejects stored enrichment that only repeats original primary profile fields', () => {

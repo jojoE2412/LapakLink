@@ -49,28 +49,47 @@ export function hasMeaningfulProfileEnrichment(
 export function parseStoredProfileText(value: unknown): ProfileTextEnrichment | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   const profile = value as Record<string, unknown>;
+  const summariesValue = profile.section_summaries ?? profile.sectionSummaries;
+  const summaries = typeof summariesValue === 'object' && summariesValue !== null && !Array.isArray(summariesValue)
+    ? summariesValue as Record<string, unknown>
+    : {};
+  const description = [profile.description, profile.enriched_description]
+    .find((field): field is string => typeof field === 'string');
+  const address = [profile.address, profile.formatted_address]
+    .find((field): field is string => typeof field === 'string');
+  const operatingHours = [profile.operatingHours, profile.operating_hours, profile.formatted_schedule]
+    .find((field): field is string => typeof field === 'string');
+  const priceRange = [profile.priceRange, profile.price_range, profile.formatted_price]
+    .find((field): field is string => typeof field === 'string');
   if (
-    typeof profile.description !== 'string' ||
-    typeof profile.address !== 'string' ||
-    typeof profile.operatingHours !== 'string' ||
-    typeof profile.priceRange !== 'string'
+    description === undefined ||
+    address === undefined ||
+    operatingHours === undefined ||
+    priceRange === undefined
   ) {
     return null;
   }
 
-  const photoCaptions = Array.isArray(profile.photoCaptions)
-    ? profile.photoCaptions.filter((caption): caption is string => typeof caption === 'string')
+  const photoCaptionsValue = profile.photoCaptions ?? profile.photo_captions ?? summaries.photo_captions ?? summaries.photoCaptions;
+  const photoCaptions = Array.isArray(photoCaptionsValue)
+    ? photoCaptionsValue.filter((caption): caption is string => typeof caption === 'string')
     : [];
+  const informationSummary = [profile.informationSummary, summaries.information, summaries.informationSummary]
+    .find((field): field is string => typeof field === 'string');
+  const videoSummary = [profile.videoSummary, summaries.video, summaries.videoSummary]
+    .find((field): field is string => typeof field === 'string');
+  const tagline = [profile.tagline, profile.enriched_tagline]
+    .find((field): field is string => typeof field === 'string');
   return {
-    description: profile.description,
-    address: profile.address,
-    location: typeof profile.location === 'string' ? profile.location : profile.address,
-    operatingHours: profile.operatingHours,
-    priceRange: profile.priceRange,
-    informationSummary: typeof profile.informationSummary === 'string' ? profile.informationSummary : '',
+    description,
+    address,
+    location: typeof profile.location === 'string' ? profile.location : address,
+    operatingHours,
+    priceRange,
+    informationSummary: informationSummary ?? '',
     photoCaptions,
-    videoSummary: typeof profile.videoSummary === 'string' ? profile.videoSummary : '',
-    tagline: typeof profile.tagline === 'string' ? profile.tagline : '',
+    videoSummary: videoSummary ?? '',
+    tagline: tagline ?? '',
   };
 }
 
