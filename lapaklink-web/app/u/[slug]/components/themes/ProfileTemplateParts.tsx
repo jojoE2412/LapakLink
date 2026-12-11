@@ -115,7 +115,6 @@ export function TemplateFooter({
     >
       <div className="ll-footer-about">
         {brand}
-        <p>{content.description}</p>
       </div>
       <nav className="ll-footer-links" aria-label="Navigasi footer">
         <h3>Jelajahi</h3>
@@ -126,7 +125,7 @@ export function TemplateFooter({
         ))}
       </nav>
       <div className="ll-footer-hours">
-        <h3>Jam operasional</h3>
+        <h3>Informasi usaha</h3>
         <p>{content.operatingHours}</p>
         <p>{content.address}</p>
       </div>

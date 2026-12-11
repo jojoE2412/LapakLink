@@ -32,10 +32,10 @@ export default function TemaStandar({ palette, brand, navigation, actions, hero,
         </div>
       </section>
       <section style={chapterStyle} id="video" data-profile-section className="ll-screen ll-screen-video ll-standard-video">
-        <Reveal motion={revealMotion} className="ll-section-title"><div><p className="ll-eyebrow"><span>DOKUMENTASI / 03</span><i /></p><h2>Cerita dalam gambar bergerak.</h2></div></Reveal>
+        <Reveal motion={revealMotion} className="ll-section-title"><div><p className="ll-eyebrow"><span>VIDEO USAHA / 03</span><i /></p><h2>Kenali usaha lebih dekat.</h2></div></Reveal>
         <div className="ll-video-content">
           <Reveal motion={revealMotion} className="ll-standard-player"><VideoPlayer content={content} title={`Video ${content.businessName}`} /></Reveal>
-          <Reveal motion={revealMotion} className="ll-video-summary"><small>RINGKASAN USAHA</small><h3>{content.businessName}</h3><p>{content.videoSummary}</p><a className="ll-primary" href={content.waLink || '#informasi'}>{content.waLink ? 'Hubungi via WhatsApp' : 'Lihat informasi'}</a></Reveal>
+          <Reveal motion={revealMotion} className="ll-video-summary"><small>VIDEO PROFIL</small><h3>{content.businessName}</h3>{content.videoSummary.trim() && <p>{content.videoSummary}</p>}<a className="ll-primary" href={content.waLink || '#informasi'}>{content.waLink ? 'Hubungi via WhatsApp' : 'Lihat informasi'}</a></Reveal>
         </div>
       </section>
     </main>
