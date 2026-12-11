@@ -16,6 +16,13 @@ function restoreAiEnvironment(saved) {
   }
 }
 
+function countSentences(value) {
+  const withoutNumbers = value
+    .replace(/\b\d[\d.,]*\b/g, '')
+    .replace(/\b(?:Jl|No|Dr|Prof)\.(?=\s)/gi, '');
+  return (withoutNumbers.match(/[.!?](?:\s|$)/g) || []).length;
+}
+
 function makeInput(overrides = {}) {
   return {
     businessName: 'Kedai Uji',
@@ -45,13 +52,13 @@ function makeOpenRouterResponse(result, { fenced = false, content, reasoning } =
 
 function makeAiResult(overrides = {}) {
   return {
-    operating_hours: 'Senin, Rabu, Jumat · 09.00–21.00 · Hari lainnya tutup',
-    price_range: 'Rp 50.000–Rp 100.000',
+    operating_hours: 'Senin, Rabu, Jumat: 09.00 – 21.00 WIB',
+    price_range: 'Rp 50.000 – Rp 100.000',
     address: 'Jl. Merdeka No. 10, Bandung',
-    description: 'Kedai Uji menyediakan kopi dan roti untuk pelanggan di Bandung.',
+    description: 'Kedai Uji menyajikan kopi dan roti untuk pelanggan di Bandung. Pengunjung dapat memilih menu yang tersedia dengan harga Rp 50.000 – Rp 100.000.',
     enriched_tagline: 'Kopi dan roti untuk menemani hari.',
     section_summaries: {
-      information: 'Buka Senin, Rabu, dan Jumat; kisaran harga Rp 50.000–Rp 100.000.',
+      information: 'Kedai Uji menyediakan kopi dan roti untuk pelanggan di Bandung. Usaha ini beroperasi pada Senin, Rabu, dan Jumat pukul 09.00 sampai 21.00 WIB. Produk tersedia dengan kisaran harga Rp 50.000 – Rp 100.000. Lokasi usaha berada di Jl. Merdeka No. 10, Bandung. Kopi dan roti merupakan produk utama yang ditawarkan oleh Kedai Uji.',
       photo_captions: ['Dokumentasi produk Kedai Uji.'],
       video: 'Video profil Kedai Uji.',
     },
@@ -138,7 +145,7 @@ test('uses OpenRouter JSON output and caches an identical profile request', asyn
     requestRecords.push({ url: String(url), options });
     return makeOpenRouterResponse(
       makeAiResult({
-        enriched_description: 'Kedai Uji menyediakan kopi dan roti {menu pilihan} di Bandung.',
+        enriched_description: 'Kedai Uji menyajikan kopi dan roti {menu pilihan} di Bandung. Pengunjung dapat menghubungi usaha untuk informasi lebih lanjut.',
       }),
       { fenced: true },
     );
@@ -172,13 +179,20 @@ test('uses OpenRouter JSON output and caches an identical profile request', asyn
     assert.match(requestBody.messages[0].content, /objek JSON valid/);
     assert.match(requestBody.messages[0].content, /enriched_tagline/);
     assert.match(requestBody.messages[0].content, /maksimal 8 kata/);
-    assert.match(requestBody.messages[0].content, /2-3 kalimat/);
+    assert.match(requestBody.messages[0].content, /2-3 kalimat lengkap/);
+    assert.match(requestBody.messages[0].content, /Kalimat pertama menyebut nama usaha/);
+    assert.match(requestBody.messages[0].content, /Kalimat berikutnya merangkum detail pendukung/);
+    assert.match(requestBody.messages[0].content, /5-6 kalimat lengkap/);
+    assert.match(requestBody.messages[0].content, /halaman informasi/);
     assert.match(requestBody.messages[0].content, /operating_hours/);
+    assert.match(requestBody.messages[0].content, /maksimal 3-6 kata/);
+    assert.match(requestBody.messages[0].content, /Senin, Rabu, Jumat: 09\.00/);
+    assert.match(requestBody.messages[0].content, /sisanya tutup/);
     assert.match(requestBody.messages[0].content, /photo_captions/);
     assert.match(requestBody.messages[0].content, /Before -> After/);
     assert.match(requestBody.messages[0].content, /benarin motor rusak, ganti oli, tambal ban/);
-    assert.match(requestBody.messages[0].content, /Servis ringan tersedia mulai Rp 35\.000/);
-    assert.match(requestBody.messages[0].content, /Rp 20\.000 - Rp 75\.000/);
+    assert.match(requestBody.messages[0].content, /biaya servis ringan mulai Rp 35\.000/);
+    assert.match(requestBody.messages[0].content, /Rp 35\.000 – Rp 45\.000/);
     assert.deepEqual(promptData, {
       business_name: input.businessName,
       business_type: input.businessType,
@@ -190,18 +204,23 @@ test('uses OpenRouter JSON output and caches an identical profile request', asyn
       photo_count: 1,
       has_video: true,
     });
-    assert.equal(first.operatingHours, 'Senin, Rabu, Jumat · 09.00–21.00 · Hari lainnya tutup');
-    assert.equal(first.priceRange, 'Rp 50.000–Rp 100.000');
+    assert.equal(first.operatingHours, 'Senin, Rabu, Jumat: 09.00 – 21.00 WIB');
+    assert.equal(first.priceRange, 'Rp 50.000 – Rp 100.000');
     assert.equal(first.address, 'Jl. Merdeka No. 10, Bandung');
-    assert.equal(first.description, 'Kedai Uji menyediakan kopi dan roti {menu pilihan} di Bandung.');
+    assert.equal(first.description, 'Kedai Uji menyajikan kopi dan roti {menu pilihan} di Bandung. Pengunjung dapat menghubungi usaha untuk informasi lebih lanjut.');
+    assert.ok(countSentences(first.description) >= 2 && countSentences(first.description) <= 3);
+    assert.ok(first.priceRange.trim().split(/\s+/).length >= 3);
+    assert.ok(first.priceRange.trim().split(/\s+/).length <= 6);
     assert.equal(first.tagline, 'Kopi dan roti untuk menemani hari.');
-    assert.equal(first.informationSummary, 'Buka Senin, Rabu, dan Jumat; kisaran harga Rp 50.000–Rp 100.000.');
+    assert.equal(first.informationSummary, makeAiResult().section_summaries.information);
+    assert.ok(countSentences(first.informationSummary) >= 5 && countSentences(first.informationSummary) <= 6);
+    assert.ok(first.informationSummary.length > 320);
     assert.deepEqual(first.photoCaptions, ['Dokumentasi produk Kedai Uji.']);
     assert.equal(first.videoSummary, 'Video profil Kedai Uji.');
     const updatePayload = { ai_enriched_profile: first };
-    assert.equal(updatePayload.ai_enriched_profile.description, 'Kedai Uji menyediakan kopi dan roti {menu pilihan} di Bandung.');
-    assert.equal(updatePayload.ai_enriched_profile.operatingHours, 'Senin, Rabu, Jumat · 09.00–21.00 · Hari lainnya tutup');
-    assert.equal(updatePayload.ai_enriched_profile.priceRange, 'Rp 50.000–Rp 100.000');
+    assert.equal(updatePayload.ai_enriched_profile.description, first.description);
+    assert.equal(updatePayload.ai_enriched_profile.operatingHours, 'Senin, Rabu, Jumat: 09.00 – 21.00 WIB');
+    assert.equal(updatePayload.ai_enriched_profile.priceRange, 'Rp 50.000 – Rp 100.000');
     assert.deepEqual(second, first);
   } finally {
     globalThis.fetch = originalFetch;
@@ -225,9 +244,49 @@ test('parses JSON from reasoning when OpenRouter content is empty', async () => 
       makeInput({ businessName: 'OpenRouter reasoning fallback case' }),
     );
     assert.equal(result.enriched, true);
-    assert.equal(result.profileText.operatingHours, 'Senin, Rabu, Jumat · 09.00–21.00 · Hari lainnya tutup');
+    assert.equal(result.profileText.operatingHours, 'Senin, Rabu, Jumat: 09.00 – 21.00 WIB');
   } finally {
     globalThis.fetch = originalFetch;
+    restoreAiEnvironment(savedEnvironment);
+  }
+});
+
+test('accepts equivalent operating_hours and formatted_schedule aliases without verbose fallback', async () => {
+  const savedEnvironment = saveAiEnvironment();
+  const originalFetch = globalThis.fetch;
+  const originalError = console.error;
+  const errors = [];
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  process.env.OPENROUTER_MODEL = 'openrouter/schedule-alias-test';
+  globalThis.fetch = async (_url, options) => {
+    const request = JSON.parse(options.body);
+    if (request.messages[1].content.toLowerCase().includes('legacy schedule alias')) {
+      const { operating_hours: _operatingHours, ...legacyResult } = makeAiResult();
+      return makeOpenRouterResponse({
+        ...legacyResult,
+        formatted_schedule: 'Senin–Sabtu: 08.00 – 17.00 WIB',
+      });
+    }
+    return makeOpenRouterResponse(makeAiResult({
+      operating_hours: 'Senin, Rabu, Jumat: 09.00 – 21.00 WIB',
+      formatted_schedule: 'Buka Senin, Rabu, Jumat; sisanya tutup; bukanya setiap jam 9 pagi sampai 9 malam.',
+    }));
+  };
+  console.error = (message) => errors.push(String(message));
+
+  try {
+    const canonical = await enrichProfileTextWithStatus(makeInput({ businessName: 'Canonical schedule alias' }));
+    const legacy = await enrichProfileTextWithStatus(makeInput({ businessName: 'Legacy schedule alias' }));
+
+    assert.equal(canonical.enriched, true);
+    assert.equal(canonical.profileText.operatingHours, 'Senin, Rabu, Jumat: 09.00 – 21.00 WIB');
+    assert.equal(legacy.enriched, true);
+    assert.equal(legacy.profileText.operatingHours, 'Senin–Sabtu: 08.00 – 17.00 WIB');
+    assert.doesNotMatch(canonical.profileText.operatingHours, /sisanya tutup|buka setiap jam/i);
+    assert.equal(errors.some((message) => /omitted or invalid fields.*(?:operating_hours|formatted_schedule)/i.test(message)), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.error = originalError;
     restoreAiEnvironment(savedEnvironment);
   }
 });
@@ -405,12 +464,12 @@ test('accepts camelCase OpenRouter keys and normalizes them into stored profile 
   process.env.OPENROUTER_API_KEY = 'test-key';
   process.env.OPENROUTER_MODEL = 'openrouter/camel-case-keys-test';
   globalThis.fetch = async () => makeOpenRouterResponse({
-    operatingHours: 'Senin–Jumat · 09.00–17.00',
-    priceRange: 'Rp 50.000–Rp 100.000',
+    operatingHours: 'Senin–Jumat: 09.00 – 17.00 WIB',
+    priceRange: 'Rp 50.000 – Rp 100.000',
     address: 'Jl. Merdeka No. 10, Bandung',
-    description: 'Kedai Uji menyediakan kopi dan roti pilihan.',
+    description: 'Kedai Uji menyajikan kopi dan roti pilihan. Pelanggan dapat mengunjungi lokasi di Bandung.',
     sectionSummaries: {
-      informationSummary: 'Kopi dan roti tersedia di Kedai Uji.',
+      informationSummary: 'Kedai Uji menyediakan kopi dan roti untuk pelanggan. Usaha ini beroperasi pada jadwal yang tercantum di profil. Produk tersedia dengan kisaran harga yang tercantum di profil. Lokasi usaha berada di Bandung. Kopi dan roti merupakan produk utama yang ditawarkan Kedai Uji.',
       photoCaptions: ['Pilihan kopi dan roti Kedai Uji.'],
       videoSummary: 'Kenali Kedai Uji dan produknya.',
     },
@@ -419,10 +478,10 @@ test('accepts camelCase OpenRouter keys and normalizes them into stored profile 
   try {
     const result = await enrichProfileTextWithStatus(makeInput());
     assert.equal(result.enriched, true);
-    assert.equal(result.profileText.operatingHours, 'Senin–Jumat · 09.00–17.00');
-    assert.equal(result.profileText.priceRange, 'Rp 50.000–Rp 100.000');
+    assert.equal(result.profileText.operatingHours, 'Senin–Jumat: 09.00 – 17.00 WIB');
+    assert.equal(result.profileText.priceRange, 'Rp 50.000 – Rp 100.000');
     assert.equal(result.profileText.address, 'Jl. Merdeka No. 10, Bandung');
-    assert.equal(result.profileText.description, 'Kedai Uji menyediakan kopi dan roti pilihan.');
+    assert.equal(result.profileText.description, 'Kedai Uji menyajikan kopi dan roti pilihan. Pelanggan dapat mengunjungi lokasi di Bandung.');
     assert.equal(result.profileText.videoSummary, 'Kenali Kedai Uji dan produknya.');
   } finally {
     globalThis.fetch = originalFetch;
@@ -506,7 +565,7 @@ test('parses canonical stored AI schema for profile rendering', () => {
     operating_hours: 'Setiap Hari, 08.00 - 17.00 WIB',
     price_range: 'Mulai Rp 15.000',
     section_summaries: {
-      information: 'Kedai Uji menyediakan kopi dan roti di Bandung.',
+      information: 'Kedai Uji menyediakan kopi dan roti untuk pelanggan. Usaha ini buka setiap hari dari pukul 08.00 sampai 17.00 WIB. Produk tersedia dengan harga mulai Rp 15.000. Lokasi usaha berada di Jl. Merdeka No. 10, Bandung. Kopi dan roti merupakan produk utama yang ditawarkan Kedai Uji.',
       photo_captions: ['Pilihan kopi Kedai Uji.'],
       video: 'Kenali Kedai Uji dan pilihan kopinya.',
     },

@@ -1,9 +1,12 @@
 const { getProfileEnricher } = require('./profile-enrichment-context');
 
 const BOT_REWRITE_INSTRUCTIONS = [
-  'Gunakan tepat skema JSON dengan key enriched_tagline (maksimal 8 kata), description (2-3 kalimat), address, operating_hours, price_range, dan section_summaries berisi information, photo_captions (array), video. Jangan mengganti nama key atau menambah key.',
+  'Gunakan tepat skema JSON dengan key enriched_tagline (maksimal 8 kata), description (2-3 kalimat lengkap), address, operating_hours, price_range, dan section_summaries berisi information, photo_captions (array), video. Jangan mengganti nama key atau menambah key.',
   'Untuk profil yang diproses lewat Telegram, tulis ulang deskripsi mentah menjadi kalimat promosi yang rapi dan berbeda susunannya, bukan sekadar mengubah kapitalisasi/tanda baca.',
-  'Tulis description dalam Bahasa Indonesia yang profesional dan persuasif tanpa menambah fakta. Rapikan address tanpa menebak bagian yang tidak tersedia, operating_hours ke format seperti Setiap Hari, 08.00 - 17.00 WIB, dan price_range ke format seperti Mulai Rp 15.000 atau Rp 20.000 - Rp 75.000. Gunakan pemisah ribuan titik dan pertahankan fakta input.',
+  'Kalimat pertama description menyebut nama usaha dan produk atau layanan utama. Kalimat berikutnya merangkum detail input seperti jadwal, harga, atau patokan lokasi. Gunakan Bahasa Indonesia yang natural dan persuasif tanpa menambah fakta.',
+  'section_summaries.information adalah versi lebih lengkap untuk halaman informasi, terdiri dari 5-6 kalimat lengkap dan tidak sekadar mengulang description. Kalimat pertama menjelaskan usaha dan layanan atau produk utamanya; kalimat berikutnya mengembangkan jadwal, harga, alamat, atau detail lain yang tersedia tanpa mengarang.',
+  'Rapikan address tanpa menebak bagian yang tidak tersedia. Tulis operating_hours sebagai satu baris hari dan rentang waktu yang ringkas seperti Senin, Rabu, Jumat: 09.00 - 21.00 WIB atau Senin-Sabtu: 08.00 - 17.00 WIB; jangan gunakan frasa seperti sisanya tutup atau bukanya setiap jam.',
+  'Batasi price_range sekitar 3-6 kata, tanpa penjelasan panjang, gunakan pemisah ribuan titik, dan pertahankan nilai sumber. Contoh: Mulai Rp 35.000 atau Rp 35.000 - Rp 45.000.',
   'Ringkasan information harus berdasarkan fakta; photo_captions berupa array caption netral tanpa klaim melihat foto; video kosong jika profil tidak memiliki video.',
   'Ikuti satu contoh konversi Before -> After pada system prompt utama dan jangan mengembalikan salinan teks mentah.',
 ].join(' ');
@@ -44,9 +47,14 @@ function sourceText(value) {
 }
 
 function isUsableText(value) {
+  const withoutStructuredNumbers = typeof value === 'string'
+    ? value
+      .replace(/\b\d{1,2}[.:]\d{2}(?:\s*(?:-|–|—|sampai|hingga|s\/d)\s*\d{1,2}[.:]\d{2})?(?:\s*(?:WIB|WITA|WIT))?\b/gi, '')
+      .replace(/\bRp\.?\s*\d[\d.,]*(?:\s*(?:-|–|—)\s*Rp?\.?\s*\d[\d.,]*)?/gi, '')
+    : '';
   return typeof value === 'string' &&
     value.trim().length > 0 &&
-    !/(?:https?:\/\/|www\.)|(?:\+?62|0)[\d\s().-]{7,}/i.test(value);
+    !/(?:https?:\/\/|www\.)|(?:\+?62|0)[\d\s().-]{7,}/i.test(withoutStructuredNumbers);
 }
 
 function sourceInformationSummary(profile) {
@@ -59,7 +67,7 @@ function sourceInformationSummary(profile) {
   ]
     .filter(Boolean)
     .join(' · ')
-    .slice(0, 320);
+    .slice(0, 900);
 }
 
 function mergeProfileTextWithSource(profileText, profile) {
@@ -72,15 +80,21 @@ function mergeProfileTextWithSource(profileText, profile) {
   const photoCount = Math.max(0, Math.min(5, Array.isArray(profile.photo_urls) ? profile.photo_urls.length : 0));
   const captions = Array.isArray(profileText.photoCaptions) ? profileText.photoCaptions : [];
   const pickText = (value, fallback, limit) => (isUsableText(value) ? value.trim().slice(0, limit) : fallback.slice(0, limit));
+  const generatedSchedule = [
+    profileText.operating_hours,
+    profileText.formatted_schedule,
+    profileText.operatingHours,
+  ].find(isUsableText);
+  const operatingHours = pickText(generatedSchedule, sourceText(profile.operating_hours), 240);
 
-  return {
+  const mergedProfileText = {
     ...profileText,
     description: pickText(profileText.description, description, 700),
     address: pickText(profileText.address, sourceText(profile.address) || sourceText(profile.location), 320),
     location: pickText(profileText.location, sourceText(profile.location) || sourceText(profile.address), 320),
-    operatingHours: pickText(profileText.operatingHours, sourceText(profile.operating_hours), 240),
+    operatingHours,
     priceRange: pickText(profileText.priceRange, sourceText(profile.price_range), 180),
-    informationSummary: pickText(profileText.informationSummary, sourceInformationSummary(profile), 320),
+    informationSummary: pickText(profileText.informationSummary, sourceInformationSummary(profile), 900),
     photoCaptions: Array.from({ length: photoCount }, (_, index) =>
       pickText(captions[index], photoFallback, 100),
     ),
@@ -89,6 +103,11 @@ function mergeProfileTextWithSource(profileText, profile) {
       : '',
     tagline: pickText(profileText.tagline, photoFallback, 160),
   };
+  if ('operating_hours' in profileText || 'formatted_schedule' in profileText) {
+    mergedProfileText.operating_hours = operatingHours;
+    mergedProfileText.formatted_schedule = operatingHours;
+  }
+  return mergedProfileText;
 }
 
 function getChangedPrimaryFields(profileText, profile) {

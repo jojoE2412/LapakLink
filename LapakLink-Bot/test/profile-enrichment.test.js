@@ -7,6 +7,13 @@ const {
 } = require('../src/services/profile-enrichment');
 const { runWithProfileEnricher } = require('../src/services/profile-enrichment-context');
 
+function countSentences(value) {
+  const withoutNumbers = value
+    .replace(/\b\d[\d.,]*\b/g, '')
+    .replace(/\b(?:Jl|No|Dr|Prof)\.(?=\s)/gi, '');
+  return (withoutNumbers.match(/[.!?](?:\s|$)/g) || []).length;
+}
+
 test('redacts API keys and bearer credentials from diagnostic error messages', () => {
   const savedKey = process.env.OPENROUTER_API_KEY;
   const savedToken = process.env.TELEGRAM_BOT_TOKEN;
@@ -46,12 +53,12 @@ test('enriches Telegram business input with a bounded timeout', async () => {
     video_url: null,
   };
   const expected = {
-    description: 'Deskripsi AI',
+    description: 'Kedai Uji menyajikan kopi dan roti. Usaha beroperasi Senin-Jumat pukul 09.00 sampai 17.00 WIB.',
     address: 'Jl. Merdeka',
     location: 'Jl. Merdeka',
-    operatingHours: 'Senin–Jumat',
-    priceRange: 'Rp50000',
-    informationSummary: 'Kopi dan roti · Jam operasional: Senin-Jumat 09.00-17.00 · Kisaran harga: Rp50000 · Lokasi: Jl. Merdeka',
+    operatingHours: 'Senin-Jumat: 09.00 - 17.00 WIB',
+    priceRange: 'Rp 50.000',
+    informationSummary: 'Kedai Uji menyediakan kopi dan roti untuk pelanggan. Usaha ini buka Senin-Jumat pukul 09.00 sampai 17.00 WIB. Harga yang tercantum adalah Rp 50.000. Lokasi usaha berada di Jl. Merdeka. Kopi dan roti merupakan produk utama Kedai Uji.',
     photoCaptions: ['Kopi dan roti'],
     videoSummary: '',
     tagline: 'Kopi dan roti',
@@ -65,6 +72,8 @@ test('enriches Telegram business input with a bounded timeout', async () => {
     }, () => generateProfileEnrichment(bot, 123, profile));
 
     assert.deepEqual(result, expected);
+    assert.equal(countSentences(result.description), 2);
+    assert.equal(countSentences(result.informationSummary), 5);
     assert.deepEqual(receivedInput, {
       businessName: 'Kedai Uji',
       businessType: 'product',
@@ -80,18 +89,59 @@ test('enriches Telegram business input with a bounded timeout', async () => {
     assert.match(receivedOptions.additionalInstructions, /enriched_tagline/);
     assert.match(receivedOptions.additionalInstructions, /maksimal 8 kata/);
     assert.match(receivedOptions.additionalInstructions, /2-3 kalimat/);
+    assert.match(receivedOptions.additionalInstructions, /5-6 kalimat/);
     assert.match(receivedOptions.additionalInstructions, /operating_hours/);
     assert.match(receivedOptions.additionalInstructions, /photo_captions/);
+    assert.match(receivedOptions.additionalInstructions, /3-6 kata/);
     assert.match(receivedOptions.additionalInstructions, /tulis ulang deskripsi mentah/);
     assert.match(receivedOptions.additionalInstructions, /Before -> After/);
     assert.match(receivedOptions.additionalInstructions, /08\.00 - 17\.00 WIB/);
-    assert.match(receivedOptions.additionalInstructions, /Rp 20\.000 - Rp 75\.000/);
+    assert.match(receivedOptions.additionalInstructions, /Rp 35\.000 - Rp 45\.000/);
     assert.equal(sentMessages.length, 1);
     assert.match(sentMessages[0][1], /Sedang merapikan/);
   } finally {
     if (savedKey === undefined) delete process.env.OPENROUTER_API_KEY;
     else process.env.OPENROUTER_API_KEY = savedKey;
   }
+});
+
+test('uses one concise normalized schedule across Bot schedule aliases', async () => {
+  const profile = {
+    business_name: 'Bengkel Uji',
+    business_type: 'service',
+    description: 'benarin motor rusak, ganti oli',
+    address: 'Jl. Merdeka',
+    operating_hours: 'Senin buka, Rabu buka, Jumat buka sisanya tutup, bukanya setiap jam 9 pagi sampai 9 malam',
+    price_range: 'servis ringan mulai 35rb, ganti oli 45 ribuan',
+    photo_urls: [],
+    video_url: null,
+  };
+  const schedule = 'Senin, Rabu, Jumat: 09.00 - 21.00 WIB';
+  const profileText = {
+    description: 'Bengkel Uji melayani perbaikan motor dan ganti oli. Layanan tersedia Senin, Rabu, dan Jumat pukul 09.00 - 21.00 WIB.',
+    address: 'Jl. Merdeka',
+    location: 'Jl. Merdeka',
+    operating_hours: schedule,
+    formatted_schedule: 'Buka Senin, Rabu, Jumat; hari lainnya tutup; bukanya setiap jam 9 pagi sampai 9 malam.',
+    priceRange: 'Rp 35.000 - Rp 45.000',
+    informationSummary: 'Bengkel Uji melayani perbaikan motor. Selain itu, bengkel menerima layanan ganti oli. Jadwal operasionalnya adalah Senin, Rabu, dan Jumat pukul 09.00 sampai 21.00 WIB. Tarif untuk layanan yang disebutkan berada pada kisaran Rp 35.000 - Rp 45.000. Lokasi usaha berada di Jl. Merdeka.',
+    photoCaptions: [],
+    videoSummary: '',
+    tagline: 'Servis motor dan ganti oli',
+  };
+  const result = await runWithProfileEnricher(async () => ({
+    enriched: true,
+    profileText,
+  }), () => generateProfileEnrichment({ sendMessage: async () => {} }, 123, profile));
+
+  assert.equal(result.operatingHours, schedule);
+  assert.equal(result.operating_hours, schedule);
+  assert.equal(result.formatted_schedule, schedule);
+  assert.doesNotMatch(result.operatingHours, /sisanya tutup|buka setiap jam/i);
+  assert.equal(countSentences(result.description), 2);
+  assert.ok(result.priceRange.trim().split(/\s+/).length >= 3);
+  assert.ok(result.priceRange.trim().split(/\s+/).length <= 6);
+  assert.equal(result.priceRange, 'Rp 35.000 - Rp 45.000');
 });
 
 test('fills a missing video summary from source profile data before saving partial AI output', async () => {
@@ -110,7 +160,7 @@ test('fills a missing video summary from source profile data before saving parti
     description: 'Kedai Uji menyajikan kopi dan roti.',
     address: 'Jl. Merdeka No. 8',
     operatingHours: 'Senin–Jumat · 09.00–17.00',
-    informationSummary: 'Kedai Uji melayani pelanggan pada hari kerja.',
+    informationSummary: 'Kedai Uji melayani pelanggan pada hari kerja dengan kopi dan roti yang tersedia sebagai produk utama. Jam operasional usaha adalah Senin sampai Jumat, pukul 09.00 hingga 17.00 WIB. Harga produk yang tercantum pada profil adalah Rp 50.000. Lokasi usaha berada di Jalan Merdeka, sesuai alamat yang diberikan. Informasi tersebut merangkum produk, jadwal, harga, dan lokasi yang disampaikan untuk profil Kedai Uji.',
     photoCaptions: ['Dokumentasi AI pilihan kopi Kedai Uji.'],
     tagline: 'Temukan kopi favorit Anda.',
     videoSummary: '',
@@ -134,6 +184,8 @@ test('fills a missing video summary from source profile data before saving parti
   assert.equal(result.videoSummary, profile.description);
   assert.deepEqual(result.photoCaptions, partialProfileText.photoCaptions);
   assert.equal(result.informationSummary, partialProfileText.informationSummary);
+  assert.equal(countSentences(result.informationSummary), 5);
+  assert.ok(result.informationSummary.length > 320);
   await insertBusinessWithEnrichment(supabase, { slug: 'kedai-uji' }, result);
   assert.equal(inserts[0].ai_enriched_profile.description, partialProfileText.description);
   assert.equal(inserts[0].ai_enriched_profile.operatingHours, partialProfileText.operatingHours);
