@@ -113,26 +113,22 @@ export function TemplateFooter({
       className={`ll-footer ll-template-footer ${variant}`}
       style={{ backgroundColor: palette.surfaceBg, borderColor: palette.borderColor, color: palette.textMain }}
     >
-      <div className="ll-footer-about">
-        {brand}
+      <div className="ll-footer-main">
+        <div className="ll-footer-about">{brand}</div>
+        <nav className="ll-footer-links" aria-label="Navigasi footer">
+          {(['profil', 'informasi', 'galeri', 'video'] as const).map((section) => (
+            <button key={section} type="button" onClick={() => onNavigate(section)}>
+              {section[0].toUpperCase() + section.slice(1)}
+            </button>
+          ))}
+        </nav>
+        {content.waLink && (
+          <a className="ll-primary ll-footer-cta" href={content.waLink} target="_blank" rel="noreferrer">
+            WhatsApp ↗
+          </a>
+        )}
       </div>
-      <nav className="ll-footer-links" aria-label="Navigasi footer">
-        <h3>Jelajahi</h3>
-        {(['profil', 'informasi', 'galeri', 'video'] as const).map((section) => (
-          <button key={section} type="button" onClick={() => onNavigate(section)}>
-            {section[0].toUpperCase() + section.slice(1)}
-          </button>
-        ))}
-      </nav>
-      <div className="ll-footer-hours">
-        <h3>Informasi usaha</h3>
-        <p>{content.operatingHours}</p>
-        <p>{content.address}</p>
-      </div>
-      <div className="ll-footer-contact">
-        <h3>Hubungi usaha</h3>
-        {content.waLink && <a className="ll-primary" href={content.waLink} target="_blank" rel="noreferrer">WhatsApp</a>}
-        {content.mapsUrl && <a href={content.mapsUrl} target="_blank" rel="noreferrer">Lihat lokasi</a>}
+      <div className="ll-footer-meta">
         <small>© {new Date().getFullYear()} {content.businessName}</small>
       </div>
     </footer>
