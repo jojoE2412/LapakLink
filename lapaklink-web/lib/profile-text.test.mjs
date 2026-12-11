@@ -308,18 +308,25 @@ test('uses source values for individual fields omitted by OpenRouter', async () 
   process.env.OPENROUTER_MODEL = 'openrouter/partial-test';
   globalThis.fetch = async () => makeOpenRouterResponse({
     formatted_schedule: 'Senin–Jumat · 09.00–17.00',
-    section_summaries: { information: '', photo_captions: [], video: '' },
+    section_summaries: { information: '', photo_captions: [null], video: null },
   });
   console.error = (message) => errors.push(String(message));
   const input = makeInput({ businessName: 'OpenRouter partial response case' });
 
   try {
-    const result = await enrichProfileText(input);
-    assert.equal(result.operatingHours, 'Senin–Jumat · 09.00–17.00');
-    assert.equal(result.priceRange, input.priceRange);
-    assert.equal(result.address, input.address);
-    assert.equal(result.description, input.description);
+    const result = await enrichProfileTextWithStatus(input);
+    assert.equal(result.enriched, true);
+    assert.equal(result.profileText.operatingHours, 'Senin–Jumat · 09.00–17.00');
+    assert.equal(result.profileText.priceRange, input.priceRange);
+    assert.equal(result.profileText.address, input.address);
+    assert.equal(result.profileText.description, input.description);
+    assert.equal(result.profileText.informationSummary.includes(input.description), true);
+    assert.equal(result.profileText.photoCaptions[0], input.description);
+    assert.equal(result.profileText.videoSummary, input.description);
+    assert.ok(parseStoredProfileText(result.profileText));
     assert.ok(errors.some((message) => message.includes('formatted_price')));
+    assert.ok(errors.some((message) => message.includes('section_summaries.photo_captions')));
+    assert.ok(errors.some((message) => message.includes('section_summaries.video')));
   } finally {
     globalThis.fetch = originalFetch;
     console.error = originalError;

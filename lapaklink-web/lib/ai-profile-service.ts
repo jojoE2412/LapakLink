@@ -87,7 +87,7 @@ function createOriginalText(input: ProfileTextInput): ProfileTextEnrichment {
 function getCacheKey(input: ProfileTextInput, config: OpenRouterConfig | null, timeoutMs: number): string {
   return createHash('sha256')
     .update(JSON.stringify({
-      version: 4,
+      version: 5,
       profile: {
         name: input.businessName,
         category: input.businessType,
@@ -179,7 +179,7 @@ function parseResponse(value: unknown): ProfileAiResponse {
   };
 }
 
-function findMissingFields(result: ProfileAiResponse): string[] {
+function findMissingFields(result: ProfileAiResponse, input: ProfileTextInput): string[] {
   const fields: Array<[string, unknown]> = [
     ['formatted_schedule', result.formatted_schedule],
     ['formatted_price', result.formatted_price],
@@ -187,37 +187,79 @@ function findMissingFields(result: ProfileAiResponse): string[] {
     ['enriched_description', result.enriched_description],
     ['enriched_tagline', result.enriched_tagline],
   ];
+  const expected = [
+    input.operatingHours.trim().length > 0,
+    input.priceRange.trim().length > 0,
+    Boolean(input.address.trim() || input.location.trim()),
+    Boolean(input.description.trim() || input.businessName.trim() || input.businessType.trim()),
+    Boolean(input.description.trim() || input.businessName.trim()),
+  ];
   const missing = fields
-    .filter(([, value]) => typeof value !== 'string')
+    .filter(([, value], index) => expected[index] && !isUsableGeneratedText(value))
     .map(([name]) => name);
   const summaries = isRecord(result.section_summaries) ? result.section_summaries : {};
 
-  if (typeof summaries.information !== 'string') missing.push('section_summaries.information');
-  if (
+  if (sourceInformationSummary(input) && !isUsableGeneratedText(summaries.information)) {
+    missing.push('section_summaries.information');
+  }
+  const photoCount = Math.max(0, Math.min(5, Math.floor(input.photoCount)));
+  if (photoCount > 0 && (
     !Array.isArray(summaries.photo_captions) ||
-    !summaries.photo_captions.every((caption) => typeof caption === 'string')
-  ) {
+    summaries.photo_captions.length < photoCount ||
+    !summaries.photo_captions.slice(0, photoCount).every(isUsableGeneratedText)
+  )) {
     missing.push('section_summaries.photo_captions');
   }
-  if (typeof summaries.video !== 'string') missing.push('section_summaries.video');
+  if (input.hasVideo && !isUsableGeneratedText(summaries.video)) {
+    missing.push('section_summaries.video');
+  }
   return missing;
 }
 
+function isUsableGeneratedText(value: unknown): value is string {
+  return typeof value === 'string' &&
+    value.trim().length > 0 &&
+    !/(?:https?:\/\/|www\.)|(?:\+?62|0)[\d\s().-]{7,}/i.test(value);
+}
+
 function safeGeneratedText(value: unknown, fallback: string, maxLength: number): string {
-  if (typeof value !== 'string') return fallback;
+  if (!isUsableGeneratedText(value)) return fallback;
   const text = value.trim();
-  if (
-    text.length === 0 ||
-    /(?:https?:\/\/|www\.)|(?:\+?62|0)[\d\s().-]{7,}/i.test(text)
-  ) {
-    return fallback;
-  }
   return text.slice(0, maxLength);
 }
 
 function selectGeneratedText(value: unknown, source: string, fallback: string, maxLength: number): string {
   if (!source.trim()) return fallback;
   return safeGeneratedText(value, fallback || source, maxLength);
+}
+
+function sourceInformationSummary(input: ProfileTextInput): string {
+  const sourceAddress = input.address || input.location;
+  return [
+    input.description || input.businessName,
+    input.operatingHours && `Jam operasional: ${input.operatingHours}`,
+    input.priceRange && `Kisaran harga: ${input.priceRange}`,
+    sourceAddress && `Lokasi: ${sourceAddress}`,
+  ]
+    .map((value) => removeContactDetails(value || '').trim())
+    .filter(Boolean)
+    .join(' · ')
+    .slice(0, 320);
+}
+
+function hasValidGeneratedContent(result: ProfileAiResponse): boolean {
+  const summaries = isRecord(result.section_summaries) ? result.section_summaries : {};
+  const captions = Array.isArray(summaries.photo_captions) ? summaries.photo_captions : [];
+  return [
+    result.formatted_schedule,
+    result.formatted_price,
+    result.formatted_address,
+    result.enriched_description,
+    result.enriched_tagline,
+    summaries.information,
+    summaries.video,
+    ...captions,
+  ].some(isUsableGeneratedText);
 }
 
 async function requestProfileText(
@@ -288,13 +330,19 @@ async function requestProfileText(
   }
 
   const generated = parseResponse(messageContent);
-  const missingFields = findMissingFields(generated);
+  const missingFields = findMissingFields(generated, input);
   if (missingFields.length > 0) {
     console.error(`[ai-profile] OpenRouter response omitted or invalid fields: ${missingFields.join(', ')}; using source values for those fields.`);
+  }
+  if (!hasValidGeneratedContent(generated)) {
+    throw new Error('OpenRouter response did not contain any valid enrichment fields');
   }
   const photoCount = Math.max(0, Math.min(5, Math.floor(input.photoCount)));
   const summaries = isRecord(generated.section_summaries) ? generated.section_summaries : {};
   const photoCaptions = Array.isArray(summaries.photo_captions) ? summaries.photo_captions : [];
+  const photoFallback = safeGeneratedText(input.description, input.businessName, 100);
+  const videoFallback = safeGeneratedText(input.description, input.businessName, 240);
+  const informationFallback = sourceInformationSummary(input);
   const hasBusinessContext = [
     input.businessName,
     input.businessType,
@@ -320,14 +368,14 @@ async function requestProfileText(
     location: formattedAddress || original.location,
     operatingHours: selectGeneratedText(generated.formatted_schedule, input.operatingHours, original.operatingHours, 240),
     priceRange: selectGeneratedText(generated.formatted_price, input.priceRange, original.priceRange, 180),
-    informationSummary: safeGeneratedText(summaries.information, '', 320),
+    informationSummary: safeGeneratedText(summaries.information, informationFallback, 320),
     photoCaptions: Array.from({ length: photoCount }, (_, index) =>
-      safeGeneratedText(photoCaptions[index], '', 100),
+      safeGeneratedText(photoCaptions[index], photoFallback, 100),
     ),
     videoSummary: input.hasVideo
-      ? safeGeneratedText(summaries.video, '', 240)
+      ? safeGeneratedText(summaries.video, videoFallback, 240)
       : '',
-    tagline: safeGeneratedText(generated.enriched_tagline, '', 160),
+    tagline: safeGeneratedText(generated.enriched_tagline, safeGeneratedText(input.description, input.businessName, 160), 160),
   };
 }
 

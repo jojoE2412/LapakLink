@@ -13,7 +13,6 @@ test('enriches Telegram business input with a bounded timeout', async () => {
   const bot = { sendMessage: async (...args) => sentMessages.push(args) };
   let receivedInput;
   let receivedOptions;
-  const expected = { description: 'Deskripsi AI', operatingHours: 'Senin–Jumat' };
   const profile = {
     business_name: 'Kedai Uji',
     business_type: 'product',
@@ -23,6 +22,17 @@ test('enriches Telegram business input with a bounded timeout', async () => {
     price_range: 'Rp50000',
     photo_urls: ['foto.jpg'],
     video_url: null,
+  };
+  const expected = {
+    description: 'Deskripsi AI',
+    address: 'Jl. Merdeka',
+    location: 'Jl. Merdeka',
+    operatingHours: 'Senin–Jumat',
+    priceRange: 'Rp50000',
+    informationSummary: 'Kopi dan roti · Jam operasional: Senin-Jumat 09.00-17.00 · Kisaran harga: Rp50000 · Lokasi: Jl. Merdeka',
+    photoCaptions: ['Kopi dan roti'],
+    videoSummary: '',
+    tagline: 'Kopi dan roti',
   };
 
   try {
@@ -51,6 +61,46 @@ test('enriches Telegram business input with a bounded timeout', async () => {
     if (savedKey === undefined) delete process.env.OPENROUTER_API_KEY;
     else process.env.OPENROUTER_API_KEY = savedKey;
   }
+});
+
+test('fills a missing video summary from source profile data before saving partial AI output', async () => {
+  const profile = {
+    business_name: 'Kedai Uji',
+    business_type: 'product',
+    description: 'Kopi dan roti',
+    address: 'Jl. Merdeka',
+    location: '',
+    operating_hours: 'Senin-Jumat 09.00-17.00',
+    price_range: 'Rp50000',
+    photo_urls: ['foto.jpg'],
+    video_url: 'https://youtu.be/abcdefg',
+  };
+  const partialProfileText = {
+    description: 'Kedai Uji menyajikan kopi dan roti.',
+    operatingHours: 'Senin–Jumat · 09.00–17.00',
+    videoSummary: '',
+  };
+  const result = await runWithProfileEnricher(async () => ({
+    enriched: true,
+    profileText: partialProfileText,
+  }), () => generateProfileEnrichment({ sendMessage: async () => {} }, 123, profile));
+  const inserts = [];
+  const supabase = {
+    from: () => ({
+      insert: async ([row]) => {
+        inserts.push(row);
+        return { error: null };
+      },
+    }),
+  };
+
+  assert.equal(result.description, partialProfileText.description);
+  assert.equal(result.operatingHours, partialProfileText.operatingHours);
+  assert.equal(result.videoSummary, profile.description);
+  assert.equal(result.photoCaptions[0], profile.description);
+  assert.match(result.informationSummary, /Kisaran harga: Rp50000/);
+  await insertBusinessWithEnrichment(supabase, { slug: 'kedai-uji' }, result);
+  assert.equal(inserts[0].ai_enriched_profile.videoSummary, profile.description);
 });
 
 test('retries profile creation without the optional AI column if migration is absent', async () => {

@@ -14,6 +14,58 @@ function toProfileTextInput(profile) {
   };
 }
 
+function sourceText(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function isUsableText(value) {
+  return typeof value === 'string' &&
+    value.trim().length > 0 &&
+    !/(?:https?:\/\/|www\.)|(?:\+?62|0)[\d\s().-]{7,}/i.test(value);
+}
+
+function sourceInformationSummary(profile) {
+  const address = sourceText(profile.address) || sourceText(profile.location);
+  return [
+    sourceText(profile.description) || sourceText(profile.business_name),
+    sourceText(profile.operating_hours) && `Jam operasional: ${sourceText(profile.operating_hours)}`,
+    sourceText(profile.price_range) && `Kisaran harga: ${sourceText(profile.price_range)}`,
+    address && `Lokasi: ${address}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+    .slice(0, 320);
+}
+
+function mergeProfileTextWithSource(profileText, profile) {
+  if (!profileText || typeof profileText !== 'object' || Array.isArray(profileText)) return null;
+
+  const description = sourceText(profile.description);
+  const businessName = sourceText(profile.business_name);
+  const photoFallback = description || businessName;
+  const videoFallback = description || businessName;
+  const photoCount = Math.max(0, Math.min(5, Array.isArray(profile.photo_urls) ? profile.photo_urls.length : 0));
+  const captions = Array.isArray(profileText.photoCaptions) ? profileText.photoCaptions : [];
+  const pickText = (value, fallback, limit) => (isUsableText(value) ? value.trim().slice(0, limit) : fallback.slice(0, limit));
+
+  return {
+    ...profileText,
+    description: pickText(profileText.description, description, 700),
+    address: pickText(profileText.address, sourceText(profile.address) || sourceText(profile.location), 320),
+    location: pickText(profileText.location, sourceText(profile.location) || sourceText(profile.address), 320),
+    operatingHours: pickText(profileText.operatingHours, sourceText(profile.operating_hours), 240),
+    priceRange: pickText(profileText.priceRange, sourceText(profile.price_range), 180),
+    informationSummary: pickText(profileText.informationSummary, sourceInformationSummary(profile), 320),
+    photoCaptions: Array.from({ length: photoCount }, (_, index) =>
+      pickText(captions[index], photoFallback, 100),
+    ),
+    videoSummary: profile.video_url
+      ? pickText(profileText.videoSummary, videoFallback, 240)
+      : '',
+    tagline: pickText(profileText.tagline, photoFallback, 160),
+  };
+}
+
 function isMissingEnrichmentColumn(error) {
   return error?.code === '42703' ||
     error?.code === 'PGRST204' ||
@@ -34,7 +86,7 @@ async function generateProfileEnrichment(bot, chatId, profile) {
 
   try {
     const result = await enrichProfileText(toProfileTextInput(profile), { timeoutMs: 20000 });
-    return result?.enriched ? result.profileText : null;
+    return result?.enriched ? mergeProfileTextWithSource(result.profileText, profile) : null;
   } catch (error) {
     console.error('[ai-profile] Pengayaan profil saat proses Telegram gagal:', error);
     return null;
