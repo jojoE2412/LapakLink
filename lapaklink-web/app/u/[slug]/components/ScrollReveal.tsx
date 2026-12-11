@@ -24,7 +24,7 @@ const ScrollReveal = forwardRef<HTMLDivElement, ScrollRevealProps>(function Scro
       className={className}
       initial={{ opacity: 0, y: distance }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: "some" }}
+      viewport={{ once: false, amount: "some" }}
       transition={{ duration, ease, delay }}
     >
       {children}

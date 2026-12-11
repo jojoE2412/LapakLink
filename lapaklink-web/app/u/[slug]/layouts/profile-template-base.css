@@ -422,6 +422,8 @@
   .ll-site .ll-theme-shell .ll-header > .ll-nav { grid-area:navigation;width:100%;min-width:0;max-width:100%;justify-content:flex-start;overflow-x:auto;padding-top:4px;border-top:1px solid var(--ll-border-color);scrollbar-width:none; }
   .ll-site .ll-theme-shell .ll-header .ll-nav { gap:2px; }
   .ll-site .ll-theme-shell .ll-header .ll-nav button { min-height:34px;padding:6px 8px;font-size:10px; }
+  .ll-site[data-layout="tema-ramai-gaul"] .ll-header-playful .ll-nav button { color:var(--ll-accent-text)!important; }
+  .ll-site[data-layout="tema-ramai-gaul"] .ll-header-playful .ll-nav button.is-active { background:var(--ll-surface-bg)!important;color:var(--ll-text-main)!important; }
   .ll-site .ll-header-location,.ll-site .ll-header-copy { display:none!important; }
   .ll-site:not([data-layout="tema-toko-online"]):not([data-layout="tema-rapi-grid"]) .ll-header-actions { display:none; }
   .ll-site .ll-theme-shell .ll-header > .ll-nav::-webkit-scrollbar,

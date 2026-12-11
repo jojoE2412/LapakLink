@@ -111,6 +111,7 @@ export default function BusinessProfileClient({ business, profileText }: Busines
   const [isOpen, setIsOpen] = useState<boolean | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const galleryRailRef = useRef<HTMLDivElement>(null);
+  const scrollAnimationRef = useRef<number | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -167,6 +168,10 @@ export default function BusinessProfileClient({ business, profileText }: Busines
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setSelectedPhoto(null); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => () => {
+    if (scrollAnimationRef.current !== null) window.cancelAnimationFrame(scrollAnimationRef.current);
   }, []);
 
   const isProduct = business.business_type === 'product';
@@ -252,7 +257,40 @@ export default function BusinessProfileClient({ business, profileText }: Busines
     } catch { /* clipboard may be unavailable in an insecure context */ }
   };
 
-  const nav = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const nav = (id: string) => {
+    const target = document.getElementById(id);
+    if (!target) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      target.scrollIntoView({ behavior: 'auto', block: 'start' });
+      return;
+    }
+
+    if (scrollAnimationRef.current !== null) window.cancelAnimationFrame(scrollAnimationRef.current);
+    const startY = window.scrollY;
+    const marginTop = Number.parseFloat(window.getComputedStyle(target).scrollMarginTop) || 0;
+    const targetY = Math.max(0, Math.min(
+      target.getBoundingClientRect().top + startY - marginTop,
+      document.documentElement.scrollHeight - window.innerHeight,
+    ));
+    const distance = targetY - startY;
+    const duration = Math.min(1400, Math.max(750, Math.abs(distance) * 0.45));
+    const startTime = window.performance.now();
+
+    const animateScroll = (time: number) => {
+      const progress = Math.min((time - startTime) / duration, 1);
+      const eased = progress < 0.5
+        ? 4 * progress ** 3
+        : 1 - ((-2 * progress + 2) ** 3) / 2;
+      window.scrollTo(0, startY + distance * eased);
+      if (progress < 1) {
+        scrollAnimationRef.current = window.requestAnimationFrame(animateScroll);
+      } else {
+        scrollAnimationRef.current = null;
+      }
+    };
+
+    scrollAnimationRef.current = window.requestAnimationFrame(animateScroll);
+  };
   const scrollGallery = (direction: -1 | 1) => {
     const rail = galleryRailRef.current;
     if (rail) rail.scrollBy({ left: direction * Math.max(280, rail.clientWidth * 0.78), behavior: 'smooth' });
