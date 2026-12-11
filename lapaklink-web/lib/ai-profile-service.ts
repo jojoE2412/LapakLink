@@ -9,6 +9,16 @@ interface OpenRouterConfig {
 interface CacheEntry {
   expiresAt: number;
   result: ProfileTextEnrichment;
+  enriched: boolean;
+}
+
+export interface ProfileEnrichmentOptions {
+  timeoutMs?: number;
+}
+
+export interface ProfileEnrichmentResult {
+  profileText: ProfileTextEnrichment;
+  enriched: boolean;
 }
 
 interface ProfileAiResponse {
@@ -23,9 +33,9 @@ interface ProfileAiResponse {
 const SUCCESS_CACHE_TTL = 6 * 60 * 60 * 1000;
 const FAILURE_CACHE_TTL = 60 * 1000;
 const CACHE_LIMIT = 256;
-const REQUEST_TIMEOUT_MS = 18000;
+const DEFAULT_REQUEST_TIMEOUT_MS = 20000;
 const resultCache = new Map<string, CacheEntry>();
-const inFlight = new Map<string, Promise<ProfileTextEnrichment>>();
+const inFlight = new Map<string, Promise<ProfileEnrichmentResult>>();
 
 const systemInstruction = [
   'Kamu editor profil UMKM berbahasa Indonesia. Jawab hanya satu objek JSON valid dengan key formatted_schedule, formatted_price, formatted_address, enriched_description, enriched_tagline, dan section_summaries (information, photo_captions sebagai array, video).',
@@ -74,7 +84,7 @@ function createOriginalText(input: ProfileTextInput): ProfileTextEnrichment {
   };
 }
 
-function getCacheKey(input: ProfileTextInput, config: OpenRouterConfig | null): string {
+function getCacheKey(input: ProfileTextInput, config: OpenRouterConfig | null, timeoutMs: number): string {
   return createHash('sha256')
     .update(JSON.stringify({
       version: 4,
@@ -91,24 +101,29 @@ function getCacheKey(input: ProfileTextInput, config: OpenRouterConfig | null): 
       },
       provider: 'openrouter',
       model: config?.model || process.env.OPENROUTER_MODEL?.trim() || 'openrouter/free',
+      timeoutMs,
       enabled: Boolean(config),
     }))
     .digest('hex');
 }
 
-function getCached(key: string): ProfileTextEnrichment | null {
+function getCached(key: string): ProfileEnrichmentResult | null {
   const entry = resultCache.get(key);
   if (!entry) return null;
   if (entry.expiresAt <= Date.now()) {
     resultCache.delete(key);
     return null;
   }
-  return entry.result;
+  return { profileText: entry.result, enriched: entry.enriched };
 }
 
-function setCached(key: string, result: ProfileTextEnrichment, ttl: number): void {
+function setCached(key: string, result: ProfileEnrichmentResult, ttl: number): void {
   resultCache.delete(key);
-  resultCache.set(key, { result, expiresAt: Date.now() + ttl });
+  resultCache.set(key, {
+    result: result.profileText,
+    enriched: result.enriched,
+    expiresAt: Date.now() + ttl,
+  });
   if (resultCache.size > CACHE_LIMIT) {
     const oldestKey = resultCache.keys().next().value;
     if (oldestKey) resultCache.delete(oldestKey);
@@ -180,6 +195,7 @@ async function requestProfileText(
   input: ProfileTextInput,
   original: ProfileTextEnrichment,
   config: OpenRouterConfig,
+  timeoutMs: number,
 ): Promise<ProfileTextEnrichment> {
   const endpoint = 'https://openrouter.ai/api/v1/chat/completions';
   const requestData = {
@@ -202,7 +218,7 @@ async function requestProfileText(
       'X-Title': 'LapakLink',
     },
     cache: 'no-store',
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     body: JSON.stringify({
       model: config.model,
       messages: [
@@ -273,10 +289,17 @@ async function requestProfileText(
   };
 }
 
-export async function enrichProfileText(input: ProfileTextInput): Promise<ProfileTextEnrichment> {
+export async function enrichProfileTextWithStatus(
+  input: ProfileTextInput,
+  options: ProfileEnrichmentOptions = {},
+): Promise<ProfileEnrichmentResult> {
   const original = createOriginalText(input);
   const config = getOpenRouterConfig();
-  const cacheKey = getCacheKey(input, config);
+  const requestedTimeout = options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+  const timeoutMs = Number.isFinite(requestedTimeout)
+    ? Math.max(1, Math.floor(requestedTimeout))
+    : DEFAULT_REQUEST_TIMEOUT_MS;
+  const cacheKey = getCacheKey(input, config, timeoutMs);
   const cached = getCached(cacheKey);
   if (cached) return cached;
 
@@ -285,20 +308,23 @@ export async function enrichProfileText(input: ProfileTextInput): Promise<Profil
 
   if (!config) {
     console.error('[ai-profile] OPENROUTER_API_KEY is missing; returning original profile text.');
-    setCached(cacheKey, original, FAILURE_CACHE_TTL);
-    return original;
+    const result = { profileText: original, enriched: false };
+    setCached(cacheKey, result, FAILURE_CACHE_TTL);
+    return result;
   }
 
-  const request = requestProfileText(input, original, config)
-    .then((result) => {
+  const request = requestProfileText(input, original, config, timeoutMs)
+    .then((profileText) => {
+      const result = { profileText, enriched: true };
       setCached(cacheKey, result, SUCCESS_CACHE_TTL);
       return result;
     })
     .catch((error: unknown) => {
       const reason = error instanceof Error ? `${error.name}: ${error.message}` : 'Unknown error';
       console.error(`[ai-profile] OpenRouter enrichment failed for model "${config.model}"; returning original profile text. ${reason}`);
-      setCached(cacheKey, original, FAILURE_CACHE_TTL);
-      return original;
+      const result = { profileText: original, enriched: false };
+      setCached(cacheKey, result, FAILURE_CACHE_TTL);
+      return result;
     })
     .finally(() => {
       inFlight.delete(cacheKey);
@@ -306,4 +332,12 @@ export async function enrichProfileText(input: ProfileTextInput): Promise<Profil
 
   inFlight.set(cacheKey, request);
   return request;
+}
+
+export async function enrichProfileText(
+  input: ProfileTextInput,
+  options?: ProfileEnrichmentOptions,
+): Promise<ProfileTextEnrichment> {
+  const { profileText } = await enrichProfileTextWithStatus(input, options);
+  return profileText;
 }

@@ -1,6 +1,10 @@
 const { THEMES, createThemeKeyboard, createColorKeyboard } = require('../themes');
 const { getBusinessUrl } = require('../helpers');
 const { sendProfileQr } = require('./profile-qr');
+const {
+  generateProfileEnrichment,
+  insertBusinessWithEnrichment,
+} = require('./profile-enrichment');
 
 async function promptThemeSelection(bot, userSessions, chatId) {
   const session = userSessions[chatId];
@@ -65,10 +69,8 @@ async function saveBusinessToDatabase(bot, supabase, userSessions, chatId) {
       theme: session.theme,
     };
 
-    const { error } = await supabase.from('businesses').insert([payload]);
-    if (error) {
-      throw error;
-    }
+    const aiEnrichedProfile = await generateProfileEnrichment(bot, chatId, payload);
+    await insertBusinessWithEnrichment(supabase, payload, aiEnrichedProfile);
 
     const fullUrl = getBusinessUrl(session.slug, undefined, session);
 

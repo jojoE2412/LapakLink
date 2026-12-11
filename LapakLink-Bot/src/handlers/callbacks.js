@@ -9,6 +9,7 @@ const {
 } = require('../services/business-edit');
 const { showEditFields } = require('./edit');
 const { sendProfileQr } = require('../services/profile-qr');
+const { refreshStoredBusinessEnrichment } = require('../services/profile-enrichment');
 
 function registerCallbackHandler(bot, supabase, userSessions) {
   bot.on('callback_query', async (query) => {
@@ -185,6 +186,18 @@ function registerCallbackHandler(bot, supabase, userSessions) {
       if (session?.mode !== 'edit') {
         await bot.sendMessage(chatId, 'Sesi edit sudah tidak aktif. Ketik /edit untuk memulai lagi.');
         return;
+      }
+
+      try {
+        await refreshStoredBusinessEnrichment(
+          bot,
+          supabase,
+          chatId,
+          query.from.id,
+          session.business_id
+        );
+      } catch (error) {
+        console.error('[ai-profile] Gagal memperbarui hasil AI setelah edit profil:', error);
       }
 
       await bot.sendMessage(

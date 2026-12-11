@@ -1,3 +1,5 @@
+const { isMissingEnrichmentColumn } = require('./profile-enrichment');
+
 const EDITABLE_FIELDS = [
   { key: 'business_name', label: 'Nama usaha', kind: 'text' },
   { key: 'description', label: 'Deskripsi', kind: 'text' },
@@ -56,13 +58,28 @@ async function updateOwnedBusiness(supabase, telegramUserId, businessId, field, 
     throw new Error(`Kolom profil tidak dapat diedit: ${field}`);
   }
 
-  const { data, error } = await supabase
+  const update = { [field]: value };
+  const shouldInvalidateEnrichment = !['theme', 'maps_url', 'whatsapp_number'].includes(field);
+  if (shouldInvalidateEnrichment) update.ai_enriched_profile = null;
+
+  let result = await supabase
     .from('businesses')
-    .update({ [field]: value })
+    .update(update)
     .eq('id', businessId)
     .eq('telegram_user_id', telegramUserId)
     .select('id')
     .maybeSingle();
+
+  if (result.error && shouldInvalidateEnrichment && isMissingEnrichmentColumn(result.error)) {
+    result = await supabase
+      .from('businesses')
+      .update({ [field]: value })
+      .eq('id', businessId)
+      .eq('telegram_user_id', telegramUserId)
+      .select('id')
+      .maybeSingle();
+  }
+  const { data, error } = result;
 
   if (error) {
     throw error;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getBusinessOpenStatus } from './profile-text.ts';
-import { enrichProfileText } from './ai-profile-service.ts';
+import { getBusinessOpenStatus, parseStoredProfileText } from './profile-text.ts';
+import { enrichProfileText, enrichProfileTextWithStatus } from './ai-profile-service.ts';
 
 const AI_ENV_KEYS = ['OPENROUTER_API_KEY', 'OPENROUTER_MODEL'];
 
@@ -82,11 +82,41 @@ test('returns untouched source fields and makes no API call without an API key',
     assert.equal(result.informationSummary, '');
     assert.equal(result.photoCaptions.length, 0);
     assert.equal(result.videoSummary, '');
+    const statusResult = await enrichProfileTextWithStatus(input);
+    assert.equal(statusResult.enriched, false);
+    assert.deepEqual(statusResult.profileText, result);
     assert.equal(fetchCount, 0);
   } finally {
     globalThis.fetch = originalFetch;
     console.error = originalError;
     console.warn = originalWarn;
+    restoreAiEnvironment(savedEnvironment);
+  }
+});
+
+test('uses the requested timeout for a legacy profile enrichment', async () => {
+  const savedEnvironment = saveAiEnvironment();
+  const originalFetch = globalThis.fetch;
+  const originalTimeout = AbortSignal.timeout;
+  let requestedTimeout;
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  process.env.OPENROUTER_MODEL = 'openrouter/legacy-timeout-test';
+  AbortSignal.timeout = (milliseconds) => {
+    requestedTimeout = milliseconds;
+    return originalTimeout(milliseconds);
+  };
+  globalThis.fetch = async () => makeOpenRouterResponse(makeAiResult());
+
+  try {
+    const result = await enrichProfileTextWithStatus(
+      makeInput({ businessName: 'Legacy fast profile case' }),
+      { timeoutMs: 6000 },
+    );
+    assert.equal(result.enriched, true);
+    assert.equal(requestedTimeout, 6000);
+  } finally {
+    globalThis.fetch = originalFetch;
+    AbortSignal.timeout = originalTimeout;
     restoreAiEnvironment(savedEnvironment);
   }
 });
@@ -130,7 +160,7 @@ test('uses OpenRouter JSON output and caches an identical profile request', asyn
     assert.deepEqual(requestBody.response_format, { type: 'json_object' });
     assert.equal(requestBody.temperature, 0.3);
     assert.equal(requestBody.max_tokens, 650);
-    assert.deepEqual(requestedTimeouts, [18000]);
+    assert.deepEqual(requestedTimeouts, [20000]);
     assert.equal(requestBody.messages[0].role, 'system');
     assert.match(requestBody.messages[0].content, /objek JSON valid/);
     assert.deepEqual(promptData, {
@@ -310,4 +340,26 @@ test('uses AI-formatted schedule text to determine current operating status', ()
   assert.equal(getBusinessOpenStatus(schedule, new Date('2026-12-07T04:00:00Z')), true);
   assert.equal(getBusinessOpenStatus(schedule, new Date('2026-12-06T04:00:00Z')), false);
   assert.equal(getBusinessOpenStatus('Hubungi pemilik untuk jadwal', new Date()), null);
+});
+
+test('parses saved AI profile JSON and rejects incomplete stored results', () => {
+  const stored = {
+    description: 'Deskripsi AI',
+    address: 'Alamat AI',
+    operatingHours: 'Senin–Jumat · 09.00–17.00',
+    priceRange: 'Mulai Rp 50.000',
+    photoCaptions: ['Caption'],
+  };
+  assert.deepEqual(parseStoredProfileText(stored), {
+    description: 'Deskripsi AI',
+    address: 'Alamat AI',
+    location: 'Alamat AI',
+    operatingHours: 'Senin–Jumat · 09.00–17.00',
+    priceRange: 'Mulai Rp 50.000',
+    informationSummary: '',
+    photoCaptions: ['Caption'],
+    videoSummary: '',
+    tagline: '',
+  });
+  assert.equal(parseStoredProfileText({ ...stored, priceRange: undefined }), null);
 });

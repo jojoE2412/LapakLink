@@ -11,6 +11,7 @@ const { registerProfileListHandler } = require('./handlers/profiles');
 const { registerDeleteProfileHandler } = require('./handlers/delete-profile');
 const { isServiceRoleKey } = require('./services/supabase-key');
 const { createRetryFetch } = require('./services/retry-fetch');
+const { runWithProfileEnricher } = require('./services/profile-enrichment-context');
 const { COMMANDS, registerCommandHandler } = require('./commands');
 
 const pendingHandlers = new AsyncLocalStorage();
@@ -65,7 +66,7 @@ function getRuntime() {
   return runtime;
 }
 
-async function processTelegramUpdate(update) {
+async function processTelegramUpdate(update, enrichProfileText) {
   const chatId = update?.message?.chat?.id ?? update?.callback_query?.message?.chat?.id;
   if (chatId === undefined || chatId === null) return;
 
@@ -89,12 +90,14 @@ async function processTelegramUpdate(update) {
   else delete userSessions[key];
 
   const pending = [];
-  await pendingHandlers.run(pending, async () => {
-    bot.processUpdate(update);
-    const results = await Promise.allSettled(pending);
-    const failed = results.find((result) => result.status === 'rejected');
-    if (failed) throw failed.reason;
-  });
+  await runWithProfileEnricher(enrichProfileText, () =>
+    pendingHandlers.run(pending, async () => {
+      bot.processUpdate(update);
+      const results = await Promise.allSettled(pending);
+      const failed = results.find((result) => result.status === 'rejected');
+      if (failed) throw failed.reason;
+    })
+  );
 
   if (userSessions[key]) {
     const { error: saveError } = await supabase.from('bot_sessions').upsert({

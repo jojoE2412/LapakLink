@@ -63,11 +63,47 @@ test('updates a supported profile field only when both profile and owner match',
   );
 
   assert.equal(updated, true);
-  assert.deepEqual(updatePayload, { business_name: 'Nama baru' });
+  assert.deepEqual(updatePayload, {
+    business_name: 'Nama baru',
+    ai_enriched_profile: null,
+  });
   assert.deepEqual(calls, [
     ['eq', 'id', 'profile-1'],
     ['eq', 'telegram_user_id', 12345],
     ['select', 'id'],
+  ]);
+});
+
+test('retries profile update without AI JSON when the optional database column is missing', async () => {
+  const updates = [];
+  let callCount = 0;
+  const supabase = {
+    from: () => ({
+      update(payload) {
+        updates.push(payload);
+        return this;
+      },
+      eq() {
+        return this;
+      },
+      select() {
+        return this;
+      },
+      maybeSingle: async () => {
+        callCount += 1;
+        return callCount === 1
+          ? { data: null, error: { code: 'PGRST204', message: "Could not find 'ai_enriched_profile'" } }
+          : { data: { id: 'profile-1' }, error: null };
+      },
+    }),
+  };
+
+  const updated = await updateOwnedBusiness(supabase, 12345, 'profile-1', 'description', 'Deskripsi baru');
+
+  assert.equal(updated, true);
+  assert.deepEqual(updates, [
+    { description: 'Deskripsi baru', ai_enriched_profile: null },
+    { description: 'Deskripsi baru' },
   ]);
 });
 

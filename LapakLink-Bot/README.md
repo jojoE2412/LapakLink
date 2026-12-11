@@ -41,8 +41,9 @@ Setelah data profil dan media dikirim, bot meminta pengguna memilih satu dari tu
 
 Gunakan `/edit` untuk memilih profil usaha milik Anda dan mengubah nama, deskripsi,
 alamat, link Google Maps, jam operasional, kisaran harga/tarif, nomor WhatsApp,
-galeri foto, video, atau tema. Perubahan disimpan saat dikirim. Ketik `/batal`
-untuk membatalkan proses yang sedang berjalan.
+galeri foto, video, atau tema. Perubahan disimpan saat dikirim. Setelah
+menekan `Selesai edit`, teks profil dan jadwal dirapikan kembali dengan
+OpenRouter. Ketik `/batal` untuk membatalkan proses yang sedang berjalan.
 
 Perintah bot: `/start` atau `/buatweb` untuk mulai, `/profil` untuk melihat semua
 profil milik akun Telegram Anda, `/edit` untuk mengubah profil, `/hapusprofile`
@@ -58,8 +59,9 @@ bot tidak perlu dijalankan sebagai proses polling 24 jam. Handler yang sama
 dipakai dan sesi percakapan disimpan di Supabase `bot_sessions` agar tahap chat
 tetap tersambung antar-invocation.
 
-1. Di Supabase SQL Editor jalankan `sql/create_bot_sessions.sql` dan
-   `sql/grant_businesses_bot_permissions.sql`.
+1. Di Supabase SQL Editor jalankan `sql/create_bot_sessions.sql`,
+   `sql/grant_businesses_bot_permissions.sql`, dan
+   `sql/add_ai_enriched_profile.sql`.
 2. Hubungkan repository ke Vercel dengan **Root Directory** `lapaklink-web`.
    Di Project Settings → Build and Deployment → Root Directory, aktifkan
    **Include source files outside of the Root Directory in the Build Step**,
@@ -67,6 +69,8 @@ tetap tersambung antar-invocation.
 3. Tambahkan environment variables untuk Production: `TELEGRAM_BOT_TOKEN`,
    `TELEGRAM_WEBHOOK_PATH`, `TELEGRAM_WEBHOOK_SECRET`, `SUPABASE_URL`,
    `SUPABASE_SERVICE_ROLE_KEY`, dan `NEXT_PUBLIC_SITE_URL` (URL HTTPS produksi).
+   Tambahkan juga `OPENROUTER_API_KEY` dan `OPENROUTER_MODEL` untuk pemrosesan
+   hasil AI saat profil dibuat atau selesai diedit.
    Path dan secret harus berbeda, acak, dan masing-masing berisi 24–200 karakter
    huruf/angka/`_`/`-`. Jangan commit nilainya.
 4. Redeploy proyek setelah mengatur variabel.
@@ -85,10 +89,10 @@ Endpoint GET tersebut memberi respons health check. Untuk pengembangan lokal,
 hentikan polling sebelum mendaftarkan webhook: satu token bot tidak bisa aktif
 di polling dan webhook bersamaan.
 
-Route Function memiliki batas waktu 60 detik. Handler media menunggu upload
-Telegram dan Supabase, jadi uji unggah foto/video di deployment dan lihat log
-Function Vercel jika ada kendala. Pastikan plan/konfigurasi proyek mendukung
-batas durasi yang diperlukan.
+Route Function memiliki batas waktu 60 detik; permintaan OpenRouter dibatasi
+hingga 20 detik. Jika AI gagal atau timeout, bot tetap menyimpan profil dengan
+data asli. Handler media menunggu upload Telegram dan Supabase, jadi uji unggah
+foto/video di deployment dan lihat log Function Vercel jika ada kendala.
 
 ## Deploy bot sebagai layanan Node.js terpisah (opsi lama)
 

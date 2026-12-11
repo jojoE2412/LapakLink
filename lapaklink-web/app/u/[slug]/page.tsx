@@ -1,7 +1,8 @@
 import { Suspense } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { notFound } from 'next/navigation';
-import { enrichProfileText } from '@/lib/ai-profile-service';
+import { enrichProfileTextWithStatus } from '@/lib/ai-profile-service';
+import { parseStoredProfileText } from '@/lib/profile-text';
 import BusinessProfileClient, { type BusinessProfileData } from './BusinessProfileClient';
 import './layouts/profile-shared.css';
 import './layouts/tema-standar/tema-standar.css';
@@ -33,6 +34,15 @@ function getSupabaseClient() {
     return null;
   }
   return createClient(supabaseUrl, supabaseKey);
+}
+
+function getSupabaseServiceClient() {
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceRoleKey) return null;
+  return createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
 }
 
 function parsePhotoUrls(rawPhotos: unknown): string[] {
@@ -90,9 +100,11 @@ async function BusinessProfileLoader({ params }: PageProps) {
   const rawBusiness = data as Partial<BusinessProfileData> & {
     photo_urls?: unknown;
     video_url?: unknown;
+    ai_enriched_profile?: unknown;
   };
+  const { ai_enriched_profile: storedEnrichment, ...businessRow } = rawBusiness;
   const normalizedBusiness: BusinessProfileWithPhotos = {
-    ...(data as BusinessProfileData),
+    ...(businessRow as BusinessProfileData),
     business_type: rawBusiness.business_type ?? '',
     business_name: rawBusiness.business_name ?? '',
     description: rawBusiness.description ?? '',
@@ -102,7 +114,7 @@ async function BusinessProfileLoader({ params }: PageProps) {
     video_url: typeof rawBusiness.video_url === 'string' ? rawBusiness.video_url : null,
     photo_urls: parsePhotoUrls(rawBusiness.photo_urls),
   };
-  const profileText = await enrichProfileText({
+  const profileTextInput = {
     businessName: normalizedBusiness.business_name ?? '',
     businessType: normalizedBusiness.business_type ?? '',
     description: normalizedBusiness.description ?? '',
@@ -112,7 +124,26 @@ async function BusinessProfileLoader({ params }: PageProps) {
     priceRange: normalizedBusiness.price_range ?? '',
     photoCount: normalizedBusiness.photo_urls.length,
     hasVideo: Boolean(normalizedBusiness.video_url),
-  });
+  };
+  const storedProfileText = parseStoredProfileText(storedEnrichment);
+  let profileText = storedProfileText;
+
+  if (!profileText) {
+    const enrichment = await enrichProfileTextWithStatus(profileTextInput, { timeoutMs: 6000 });
+    profileText = enrichment.profileText;
+    if (enrichment.enriched) {
+      const supabaseService = getSupabaseServiceClient();
+      if (supabaseService) {
+        const { error: saveError } = await supabaseService
+          .from('businesses')
+          .update({ ai_enriched_profile: enrichment.profileText })
+          .eq('id', normalizedBusiness.id);
+        if (saveError) {
+          console.error('[ai-profile] Gagal menyimpan enrichment legacy ke Supabase:', saveError.message);
+        }
+      }
+    }
+  }
 
   return <BusinessProfileClient business={normalizedBusiness} profileText={profileText} />;
 }

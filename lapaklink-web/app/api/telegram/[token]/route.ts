@@ -1,7 +1,13 @@
 import { timingSafeEqual } from "node:crypto";
 import { processTelegramUpdate } from "lapaklink-bot/src/vercel-runtime.js";
+import { enrichProfileTextWithStatus } from "@/lib/ai-profile-service";
 
 export const maxDuration = 60;
+
+const processTelegramUpdateWithEnricher = processTelegramUpdate as (
+  update: unknown,
+  enricher: typeof enrichProfileTextWithStatus,
+) => Promise<void>;
 
 function secretMatches(actual: string | null, expected: string | undefined) {
   if (!actual || !expected) return false;
@@ -27,7 +33,7 @@ export async function POST(request: Request, context: RouteContext<"/api/telegra
   }
 
   try {
-    await processTelegramUpdate(update);
+    await processTelegramUpdateWithEnricher(update, enrichProfileTextWithStatus);
     return Response.json({ ok: true });
   } catch (error) {
     console.error("Webhook Telegram gagal diproses:", error);

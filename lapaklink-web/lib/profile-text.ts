@@ -22,6 +22,34 @@ export interface ProfileTextEnrichment {
   tagline: string;
 }
 
+export function parseStoredProfileText(value: unknown): ProfileTextEnrichment | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const profile = value as Record<string, unknown>;
+  if (
+    typeof profile.description !== 'string' ||
+    typeof profile.address !== 'string' ||
+    typeof profile.operatingHours !== 'string' ||
+    typeof profile.priceRange !== 'string'
+  ) {
+    return null;
+  }
+
+  const photoCaptions = Array.isArray(profile.photoCaptions)
+    ? profile.photoCaptions.filter((caption): caption is string => typeof caption === 'string')
+    : [];
+  return {
+    description: profile.description,
+    address: profile.address,
+    location: typeof profile.location === 'string' ? profile.location : profile.address,
+    operatingHours: profile.operatingHours,
+    priceRange: profile.priceRange,
+    informationSummary: typeof profile.informationSummary === 'string' ? profile.informationSummary : '',
+    photoCaptions,
+    videoSummary: typeof profile.videoSummary === 'string' ? profile.videoSummary : '',
+    tagline: typeof profile.tagline === 'string' ? profile.tagline : '',
+  };
+}
+
 const DAYS = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu', 'minggu'] as const;
 const DAY_INDEX: Record<(typeof DAYS)[number], number> = {
   senin: 1,
