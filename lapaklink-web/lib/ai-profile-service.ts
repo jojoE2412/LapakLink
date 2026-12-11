@@ -254,8 +254,9 @@ async function requestProfileText(
         { role: 'system', content: systemInstruction },
         { role: 'user', content: JSON.stringify(requestData) },
       ],
+      reasoning: { effort: 'none' },
       temperature: 0.3,
-      max_tokens: 650,
+      max_tokens: 2048,
     }),
   });
 
@@ -278,9 +279,12 @@ async function requestProfileText(
   if (!isRecord(choice.message)) {
     throw new Error('OpenRouter API returned no message');
   }
-  const messageContent = choice.message.content;
+  const messageContent =
+    typeof choice.message.content === 'string' && choice.message.content.trim()
+      ? choice.message.content
+      : choice.message.reasoning;
   if (typeof messageContent !== 'string') {
-    throw new Error('OpenRouter API returned no JSON text');
+    throw new Error('OpenRouter API returned no JSON text in content or reasoning');
   }
 
   const generated = parseResponse(messageContent);

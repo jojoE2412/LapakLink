@@ -31,13 +31,14 @@ function makeInput(overrides = {}) {
   };
 }
 
-function makeOpenRouterResponse(result, { fenced = false } = {}) {
-  const content = JSON.stringify(result);
+function makeOpenRouterResponse(result, { fenced = false, content, reasoning } = {}) {
+  const json = JSON.stringify(result);
+  const messageContent = content ?? (fenced ? `Hasil:\n\`\`\`json\n${json}\n\`\`\`\nSelesai.` : json);
+  const message = { content: messageContent };
+  if (reasoning !== undefined) message.reasoning = reasoning;
   return new Response(JSON.stringify({
     choices: [{
-      message: {
-        content: fenced ? `Hasil:\n\`\`\`json\n${content}\n\`\`\`\nSelesai.` : content,
-      },
+      message,
     }],
   }), { status: 200, headers: { 'content-type': 'application/json' } });
 }
@@ -164,7 +165,8 @@ test('uses OpenRouter JSON output and caches an identical profile request', asyn
     assert.equal(requestBody.model, 'openrouter/test-model');
     assert.equal(Object.hasOwn(requestBody, 'response_format'), false);
     assert.equal(requestBody.temperature, 0.3);
-    assert.equal(requestBody.max_tokens, 650);
+    assert.equal(requestBody.max_tokens, 2048);
+    assert.deepEqual(requestBody.reasoning, { effort: 'none' });
     assert.deepEqual(requestedTimeouts, [20000]);
     assert.equal(requestBody.messages[0].role, 'system');
     assert.match(requestBody.messages[0].content, /objek JSON valid/);
@@ -188,6 +190,28 @@ test('uses OpenRouter JSON output and caches an identical profile request', asyn
   } finally {
     globalThis.fetch = originalFetch;
     AbortSignal.timeout = originalTimeout;
+    restoreAiEnvironment(savedEnvironment);
+  }
+});
+
+test('parses JSON from reasoning when OpenRouter content is empty', async () => {
+  const savedEnvironment = saveAiEnvironment();
+  const originalFetch = globalThis.fetch;
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  process.env.OPENROUTER_MODEL = 'openrouter/reasoning-fallback-test';
+  globalThis.fetch = async () => makeOpenRouterResponse(makeAiResult(), {
+    content: '',
+    reasoning: 'Final output:\n```json\n' + JSON.stringify(makeAiResult()) + '\n```',
+  });
+
+  try {
+    const result = await enrichProfileTextWithStatus(
+      makeInput({ businessName: 'OpenRouter reasoning fallback case' }),
+    );
+    assert.equal(result.enriched, true);
+    assert.equal(result.profileText.operatingHours, 'Senin, Rabu, Jumat · 09.00–21.00 · Hari lainnya tutup');
+  } finally {
+    globalThis.fetch = originalFetch;
     restoreAiEnvironment(savedEnvironment);
   }
 });
