@@ -9,7 +9,11 @@ const {
 } = require('../services/business-edit');
 const { showEditFields } = require('./edit');
 const { sendProfileQr } = require('../services/profile-qr');
-const { refreshStoredBusinessEnrichment } = require('../services/profile-enrichment');
+const {
+  getOpenRouterModel,
+  refreshStoredBusinessEnrichment,
+  safeDiagnosticReason,
+} = require('../services/profile-enrichment');
 
 function registerCallbackHandler(bot, supabase, userSessions) {
   bot.on('callback_query', async (query) => {
@@ -189,15 +193,20 @@ function registerCallbackHandler(bot, supabase, userSessions) {
       }
 
       try {
-        await refreshStoredBusinessEnrichment(
+        console.info(
+          `[ai-profile] Telegram edit_finish received: model="${getOpenRouterModel()}", ` +
+          `OPENROUTER_API_KEY=${process.env.OPENROUTER_API_KEY ? 'available' : 'missing'}.`,
+        );
+        const refreshed = await refreshStoredBusinessEnrichment(
           bot,
           supabase,
           chatId,
           query.from.id,
           session.business_id
         );
+        console.info(`[ai-profile] Telegram edit_finish enrichment ${refreshed ? 'saved to Supabase' : 'not saved (fallback/no changed fields or missing column)'}.`);
       } catch (error) {
-        console.error('[ai-profile] Gagal memperbarui hasil AI setelah edit profil:', error);
+        console.error(`[ai-profile] Gagal memperbarui hasil AI setelah edit profil: ${safeDiagnosticReason(error)}`);
       }
 
       await bot.sendMessage(

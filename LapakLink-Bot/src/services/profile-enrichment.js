@@ -1,5 +1,22 @@
 const { getProfileEnricher } = require('./profile-enrichment-context');
 
+function getOpenRouterModel() {
+  return process.env.OPENROUTER_MODEL?.trim() || 'openrouter/free';
+}
+
+function safeDiagnosticReason(error) {
+  let message = error instanceof Error ? `${error.name}: ${error.message}` : String(error?.message || error || 'Unknown error');
+  for (const secret of [
+    process.env.OPENROUTER_API_KEY,
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
+    process.env.SUPABASE_KEY,
+    process.env.TELEGRAM_BOT_TOKEN,
+  ]) {
+    if (secret) message = message.split(secret).join('[redacted]');
+  }
+  return message.replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').slice(0, 700);
+}
+
 function toProfileTextInput(profile) {
   return {
     businessName: profile.business_name || '',
@@ -66,7 +83,7 @@ function mergeProfileTextWithSource(profileText, profile) {
   };
 }
 
-function hasChangedPrimaryField(profileText, profile) {
+function getChangedPrimaryFields(profileText, profile) {
   const normalize = (value) => sourceText(value).replace(/\s+/g, ' ').toLocaleLowerCase('id-ID');
   const candidates = [
     ['description', profileText.description, profile.description, true],
@@ -75,11 +92,13 @@ function hasChangedPrimaryField(profileText, profile) {
     ['priceRange', profileText.priceRange, profile.price_range, false],
   ];
 
-  return candidates.some(([, generated, source, allowEmptySource]) =>
-    isUsableText(generated) &&
-    (allowEmptySource || sourceText(source).length > 0) &&
-    normalize(generated) !== normalize(source),
-  );
+  return candidates
+    .filter(([, generated, source, allowEmptySource]) =>
+      isUsableText(generated) &&
+      (allowEmptySource || sourceText(source).length > 0) &&
+      normalize(generated) !== normalize(source),
+    )
+    .map(([field]) => field);
 }
 
 function isMissingEnrichmentColumn(error) {
@@ -90,28 +109,45 @@ function isMissingEnrichmentColumn(error) {
 
 async function generateProfileEnrichment(bot, chatId, profile) {
   const enrichProfileText = getProfileEnricher();
-  if (typeof enrichProfileText !== 'function') return null;
+  if (typeof enrichProfileText !== 'function') {
+    console.warn('[ai-profile] Telegram enrichment tidak tersedia; profil akan disimpan tanpa ai_enriched_profile.');
+    return null;
+  }
+
+  console.info(
+    `[ai-profile] Telegram enrichment starting: model="${getOpenRouterModel()}", ` +
+    `OPENROUTER_API_KEY=${process.env.OPENROUTER_API_KEY ? 'available' : 'missing'}, timeoutMs=20000.`,
+  );
 
   if (process.env.OPENROUTER_API_KEY) {
     try {
       await bot.sendMessage(chatId, 'Sedang merapikan deskripsi dan jadwal usaha Anda...');
     } catch (error) {
-      console.warn('[ai-profile] Gagal mengirim pesan status Telegram:', error?.message || error);
+      console.warn(`[ai-profile] Gagal mengirim status Telegram: ${safeDiagnosticReason(error)}`);
     }
   }
 
   try {
     const result = await enrichProfileText(toProfileTextInput(profile), { timeoutMs: 20000 });
-    if (!result?.enriched) return null;
+    if (!result?.enriched) {
+      console.warn('[ai-profile] Telegram enrichment returned fallback; ai_enriched_profile will remain null.');
+      return null;
+    }
 
     const merged = mergeProfileTextWithSource(result.profileText, profile);
-    if (!merged || !hasChangedPrimaryField(merged, profile)) {
+    if (!merged) {
+      console.warn('[ai-profile] Telegram enrichment result was invalid; ai_enriched_profile will remain null.');
+      return null;
+    }
+    const changedFields = getChangedPrimaryFields(merged, profile);
+    if (changedFields.length === 0) {
       console.warn('[ai-profile] Hasil enrichment Bot sama dengan teks sumber pada semua field utama; hasil fallback tidak akan disimpan.');
       return null;
     }
+    console.info(`[ai-profile] Telegram enrichment accepted; changedFields=${changedFields.join(', ')}.`);
     return merged;
   } catch (error) {
-    console.error('[ai-profile] Pengayaan profil saat proses Telegram gagal:', error);
+    console.error(`[ai-profile] Pengayaan profil Telegram gagal: ${safeDiagnosticReason(error)}`);
     return null;
   }
 }
@@ -121,16 +157,28 @@ async function insertBusinessWithEnrichment(supabase, payload, aiEnrichedProfile
     ? { ...payload, ai_enriched_profile: aiEnrichedProfile }
     : payload;
   const { error } = await supabase.from('businesses').insert([row]);
-  if (!error) return;
+  if (!error) {
+    console.info(`[ai-profile] New profile Supabase INSERT succeeded; ai_enriched_profile=${aiEnrichedProfile ? 'stored' : 'null'}.`);
+    return;
+  }
+
+  console.error(
+    `[ai-profile] New profile Supabase INSERT failed: code=${error.code || 'unknown'}, ${safeDiagnosticReason(error)}.`,
+  );
 
   if (!aiEnrichedProfile || !isMissingEnrichmentColumn(error)) throw error;
 
   console.error('[ai-profile] Kolom businesses.ai_enriched_profile belum tersedia; profil disimpan tanpa hasil AI. Jalankan migrasi SQL.');
   const retry = await supabase.from('businesses').insert([payload]);
-  if (retry.error) throw retry.error;
+  if (retry.error) {
+    console.error(`[ai-profile] New profile retry INSERT failed: code=${retry.error.code || 'unknown'}, ${safeDiagnosticReason(retry.error)}.`);
+    throw retry.error;
+  }
+  console.info('[ai-profile] New profile retry INSERT succeeded; ai_enriched_profile=null.');
 }
 
 async function refreshStoredBusinessEnrichment(bot, supabase, chatId, telegramUserId, businessId) {
+  console.info(`[ai-profile] Edit finish refresh starting: businessId=${businessId}, model="${getOpenRouterModel()}".`);
   const { data: profile, error } = await supabase
     .from('businesses')
     .select('*')
@@ -138,11 +186,20 @@ async function refreshStoredBusinessEnrichment(bot, supabase, chatId, telegramUs
     .eq('telegram_user_id', telegramUserId)
     .maybeSingle();
 
-  if (error) throw error;
-  if (!profile) return false;
+  if (error) {
+    console.error(`[ai-profile] Edit finish profile lookup failed: code=${error.code || 'unknown'}, ${safeDiagnosticReason(error)}.`);
+    throw error;
+  }
+  if (!profile) {
+    console.warn('[ai-profile] Edit finish found no owned profile; enrichment update skipped.');
+    return false;
+  }
 
   const aiEnrichedProfile = await generateProfileEnrichment(bot, chatId, profile);
-  if (!aiEnrichedProfile) return false;
+  if (!aiEnrichedProfile) {
+    console.warn('[ai-profile] Edit finish has no accepted AI result; ai_enriched_profile was not updated.');
+    return false;
+  }
 
   const { error: updateError } = await supabase
     .from('businesses')
@@ -154,13 +211,19 @@ async function refreshStoredBusinessEnrichment(bot, supabase, chatId, telegramUs
     console.error('[ai-profile] Kolom businesses.ai_enriched_profile belum tersedia; hasil AI tidak disimpan. Jalankan migrasi SQL.');
     return false;
   }
-  if (updateError) throw updateError;
+  if (updateError) {
+    console.error(`[ai-profile] Edit finish UPDATE ai_enriched_profile failed: code=${updateError.code || 'unknown'}, ${safeDiagnosticReason(updateError)}.`);
+    throw updateError;
+  }
+  console.info('[ai-profile] Edit finish UPDATE ai_enriched_profile succeeded.');
   return true;
 }
 
 module.exports = {
   generateProfileEnrichment,
+  getOpenRouterModel,
   insertBusinessWithEnrichment,
   isMissingEnrichmentColumn,
   refreshStoredBusinessEnrichment,
+  safeDiagnosticReason,
 };

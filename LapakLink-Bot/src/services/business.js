@@ -2,8 +2,10 @@ const { THEMES, createThemeKeyboard, createColorKeyboard } = require('../themes'
 const { getBusinessUrl } = require('../helpers');
 const { sendProfileQr } = require('./profile-qr');
 const {
+  getOpenRouterModel,
   generateProfileEnrichment,
   insertBusinessWithEnrichment,
+  safeDiagnosticReason,
 } = require('./profile-enrichment');
 
 async function promptThemeSelection(bot, userSessions, chatId) {
@@ -69,7 +71,9 @@ async function saveBusinessToDatabase(bot, supabase, userSessions, chatId) {
       theme: session.theme,
     };
 
+    console.info(`[ai-profile] New profile flow started: model="${getOpenRouterModel()}", OPENROUTER_API_KEY=${process.env.OPENROUTER_API_KEY ? 'available' : 'missing'}.`);
     const aiEnrichedProfile = await generateProfileEnrichment(bot, chatId, payload);
+    console.info(`[ai-profile] New profile enrichment decision: ${aiEnrichedProfile ? 'accepted; INSERT will include ai_enriched_profile' : 'fallback/null; INSERT will omit ai_enriched_profile'}.`);
     await insertBusinessWithEnrichment(supabase, payload, aiEnrichedProfile);
 
     const fullUrl = getBusinessUrl(session.slug, undefined, session);
@@ -88,7 +92,7 @@ async function saveBusinessToDatabase(bot, supabase, userSessions, chatId) {
 
     delete userSessions[chatId];
   } catch (error) {
-    console.error('Simpan ke database gagal:', error);
+    console.error(`[ai-profile] New profile persistence failed: ${safeDiagnosticReason(error)}`);
     const message =
       error.code === '42501'
         ? 'Bot belum memiliki izin untuk menyimpan profil. Jalankan sql/grant_businesses_bot_permissions.sql di Supabase SQL Editor.'

@@ -1,4 +1,4 @@
-const { isMissingEnrichmentColumn } = require('./profile-enrichment');
+const { isMissingEnrichmentColumn, safeDiagnosticReason } = require('./profile-enrichment');
 const { removeBusinessMedia, removeReplacedBusinessMedia } = require('./media');
 
 const EDITABLE_FIELDS = [
@@ -75,6 +75,10 @@ async function updateOwnedBusiness(supabase, telegramUserId, businessId, field, 
   const update = { [field]: value };
   const shouldInvalidateEnrichment = !['theme', 'maps_url', 'whatsapp_number'].includes(field);
   if (shouldInvalidateEnrichment) update.ai_enriched_profile = null;
+  console.info(
+    `[ai-profile] Profile edit update starting: field=${field}, ` +
+    `ai_enriched_profile=${shouldInvalidateEnrichment ? 'will be cleared' : 'unchanged'}.`,
+  );
 
   let result = await supabase
     .from('businesses')
@@ -84,7 +88,10 @@ async function updateOwnedBusiness(supabase, telegramUserId, businessId, field, 
     .select('id')
     .maybeSingle();
 
+  let enrichmentColumnAvailable = true;
   if (result.error && shouldInvalidateEnrichment && isMissingEnrichmentColumn(result.error)) {
+    enrichmentColumnAvailable = false;
+    console.warn('[ai-profile] Profile edit detected missing ai_enriched_profile column; retrying media/profile update without enrichment invalidation.');
     result = await supabase
       .from('businesses')
       .update({ [field]: value })
@@ -96,10 +103,18 @@ async function updateOwnedBusiness(supabase, telegramUserId, businessId, field, 
   const { data, error } = result;
 
   if (error) {
+    console.error(`[ai-profile] Profile edit UPDATE failed: field=${field}, code=${error.code || 'unknown'}, ${safeDiagnosticReason(error)}.`);
     throw error;
   }
 
-  if (!data) return false;
+  if (!data) {
+    console.warn(`[ai-profile] Profile edit UPDATE returned no row: field=${field}; profile may not belong to this user.`);
+    return false;
+  }
+  console.info(
+    `[ai-profile] Profile edit UPDATE succeeded: field=${field}, ` +
+    `ai_enriched_profile=${shouldInvalidateEnrichment && enrichmentColumnAvailable ? 'cleared to null' : shouldInvalidateEnrichment ? 'column unavailable' : 'unchanged'}.`,
+  );
   if (previousMedia) {
     await removeReplacedBusinessMedia(
       supabase,

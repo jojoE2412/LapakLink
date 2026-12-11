@@ -245,7 +245,7 @@ test('returns source fields and logs when OpenRouter fails', async () => {
   process.env.OPENROUTER_MODEL = 'openrouter/failure-test';
   globalThis.fetch = async () => {
     fetchCount += 1;
-    return new Response('{"error":{"message":"model rejected unsupported response option"}}', { status: 400 });
+    return new Response('{"error":{"message":"model rejected unsupported response option; credential=test-key"}}', { status: 400 });
   };
   console.error = (message) => loggedErrors.push(String(message));
   const input = makeInput({ businessName: 'OpenRouter failure case' });
@@ -263,6 +263,7 @@ test('returns source fields and logs when OpenRouter fails', async () => {
       message.includes('HTTP 400') &&
       message.includes('model rejected unsupported response option'),
     ));
+    assert.ok(loggedErrors.every((message) => !message.includes('test-key')));
     assert.equal(fetchCount, 1);
   } finally {
     globalThis.fetch = originalFetch;

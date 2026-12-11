@@ -55,6 +55,18 @@ function getOpenRouterConfig(): OpenRouterConfig | null {
   };
 }
 
+function safeDiagnosticText(value: unknown, apiKey?: string): string {
+  let text = value instanceof Error ? `${value.name}: ${value.message}` : String(value);
+  const secrets = [
+    apiKey,
+    process.env.OPENROUTER_API_KEY,
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
+    process.env.SUPABASE_KEY,
+  ].filter((secret): secret is string => Boolean(secret));
+  for (const secret of secrets) text = text.split(secret).join('[redacted]');
+  return text.replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').slice(0, 1000);
+}
+
 function removeContactDetails(value: string): string {
   const protectedTimeRanges: string[] = [];
   const textWithProtectedTimes = value.replace(
@@ -311,6 +323,7 @@ async function requestProfileText(
     photo_count: Math.max(0, Math.min(5, Math.floor(input.photoCount))),
     has_video: input.hasVideo,
   };
+  console.info(`[ai-profile] OpenRouter request starting: model="${config.model}", apiKey=available, timeoutMs=${timeoutMs}.`);
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
@@ -344,6 +357,7 @@ async function requestProfileText(
     const summary = responseText.replace(/\s+/g, ' ').trim().slice(0, 800);
     throw new Error(`OpenRouter API returned HTTP ${response.status}: ${summary || '(empty error body)'}`);
   }
+  console.info(`[ai-profile] OpenRouter response received: model="${config.model}", HTTP ${response.status}.`);
   const body: unknown = await response.json();
   if (!isRecord(body) || !Array.isArray(body.choices) || !isRecord(body.choices[0])) {
     throw new Error('OpenRouter API returned no completion choice');
@@ -357,6 +371,7 @@ async function requestProfileText(
       ? choice.message.content
       : choice.message.reasoning;
   if (typeof messageContent !== 'string') {
+    console.warn(`[ai-profile] OpenRouter response was empty for model "${config.model}"; no JSON content or reasoning.`);
     throw new Error('OpenRouter API returned no JSON text in content or reasoning');
   }
 
@@ -382,6 +397,7 @@ async function requestProfileText(
     );
     throw new Error('OpenRouter returned valid JSON but all primary fields were unchanged from the source profile');
   }
+  console.info(`[ai-profile] OpenRouter enrichment accepted: model="${config.model}", changedFields=${changedPrimaryFields.join(', ')}.`);
   const photoCount = Math.max(0, Math.min(5, Math.floor(input.photoCount)));
   const summaries = isRecord(generated.section_summaries) ? generated.section_summaries : {};
   const photoCaptions = Array.isArray(summaries.photo_captions) ? summaries.photo_captions : [];
@@ -436,13 +452,20 @@ export async function enrichProfileTextWithStatus(
     : DEFAULT_REQUEST_TIMEOUT_MS;
   const cacheKey = getCacheKey(input, config, timeoutMs);
   const cached = getCached(cacheKey);
-  if (cached) return cached;
+  if (cached) {
+    console.info(`[ai-profile] Enrichment cache hit: status=${cached.enriched ? 'enriched' : 'fallback'}, model="${config?.model || 'not-configured'}".`);
+    return cached;
+  }
 
   const activeRequest = inFlight.get(cacheKey);
-  if (activeRequest) return activeRequest;
+  if (activeRequest) {
+    console.info(`[ai-profile] Reusing in-flight enrichment request: model="${config?.model || 'not-configured'}".`);
+    return activeRequest;
+  }
 
   if (!config) {
-    console.error('[ai-profile] OPENROUTER_API_KEY is missing; returning original profile text.');
+    const model = process.env.OPENROUTER_MODEL?.trim() || 'openrouter/free';
+    console.warn(`[ai-profile] OPENROUTER_API_KEY=missing; OpenRouter request skipped for model="${model}", returning original profile text.`);
     const result = { profileText: original, enriched: false };
     setCached(cacheKey, result, FAILURE_CACHE_TTL);
     return result;
@@ -455,7 +478,7 @@ export async function enrichProfileTextWithStatus(
       return result;
     })
     .catch((error: unknown) => {
-      const reason = error instanceof Error ? `${error.name}: ${error.message}` : 'Unknown error';
+      const reason = safeDiagnosticText(error, config.apiKey);
       console.error(`[ai-profile] OpenRouter enrichment failed for model "${config.model}"; returning original profile text. ${reason}`);
       const result = { profileText: original, enriched: false };
       setCached(cacheKey, result, FAILURE_CACHE_TTL);

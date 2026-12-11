@@ -3,8 +3,30 @@ const test = require('node:test');
 const {
   generateProfileEnrichment,
   insertBusinessWithEnrichment,
+  safeDiagnosticReason,
 } = require('../src/services/profile-enrichment');
 const { runWithProfileEnricher } = require('../src/services/profile-enrichment-context');
+
+test('redacts API keys and bearer credentials from diagnostic error messages', () => {
+  const savedKey = process.env.OPENROUTER_API_KEY;
+  const savedToken = process.env.TELEGRAM_BOT_TOKEN;
+  process.env.OPENROUTER_API_KEY = 'test-openrouter-secret';
+  process.env.TELEGRAM_BOT_TOKEN = 'test-telegram-secret';
+
+  try {
+    const message = safeDiagnosticReason(new Error(
+      'request failed: test-openrouter-secret Authorization: Bearer test-telegram-secret',
+    ));
+    assert.equal(message.includes('test-openrouter-secret'), false);
+    assert.equal(message.includes('test-telegram-secret'), false);
+    assert.match(message, /\[redacted\]/);
+  } finally {
+    if (savedKey === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = savedKey;
+    if (savedToken === undefined) delete process.env.TELEGRAM_BOT_TOKEN;
+    else process.env.TELEGRAM_BOT_TOKEN = savedToken;
+  }
+});
 
 test('enriches Telegram business input with a bounded timeout', async () => {
   const savedKey = process.env.OPENROUTER_API_KEY;

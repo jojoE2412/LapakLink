@@ -45,6 +45,18 @@ function getSupabaseServiceClient() {
   });
 }
 
+function safeSupabaseError(error: unknown): string {
+  let message = error instanceof Error ? error.message : String(error);
+  for (const secret of [
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
+    process.env.SUPABASE_KEY,
+    process.env.OPENROUTER_API_KEY,
+  ]) {
+    if (secret) message = message.split(secret).join('[redacted]');
+  }
+  return message.replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').slice(0, 500);
+}
+
 function parsePhotoUrls(rawPhotos: unknown): string[] {
   if (Array.isArray(rawPhotos)) {
     return rawPhotos.filter((item): item is string => typeof item === 'string' && item.length > 0);
@@ -132,8 +144,18 @@ async function BusinessProfileLoader({ params }: PageProps) {
     : null;
   let profileText = storedProfileText;
 
+  if (storedProfileText) {
+    console.info('[ai-profile] ai_enriched_profile Supabase dipakai; field utama berbeda dari teks profil saat ini.');
+  } else if (storedEnrichment === null || storedEnrichment === undefined) {
+    console.info('[ai-profile] ai_enriched_profile Supabase masih null; akan mencoba enrichment.');
+  } else if (!parsedStoredProfileText) {
+    console.warn('[ai-profile] ai_enriched_profile Supabase diabaikan; struktur tersimpan tidak valid.');
+  }
+
   if (parsedStoredProfileText && !storedProfileText) {
     console.warn('[ai-profile] Enrichment tersimpan tidak mengubah field utama; mengabaikan hasil fallback lama.');
+    const serviceRoleAvailable = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+    console.info(`[ai-profile] SUPABASE_SERVICE_ROLE_KEY=${serviceRoleAvailable ? 'available' : 'missing'}; clearing stale ai_enriched_profile.`);
     const supabaseService = getSupabaseServiceClient();
     if (supabaseService) {
       const { error: clearError } = await supabaseService
@@ -141,15 +163,22 @@ async function BusinessProfileLoader({ params }: PageProps) {
         .update({ ai_enriched_profile: null })
         .eq('id', normalizedBusiness.id);
       if (clearError) {
-        console.error('[ai-profile] Gagal menghapus enrichment fallback lama dari Supabase:', clearError.message);
+        console.error(`[ai-profile] UPDATE ai_enriched_profile=null gagal: ${safeSupabaseError(clearError)}`);
+      } else {
+        console.info('[ai-profile] UPDATE ai_enriched_profile=null berhasil; enrichment fallback lama dihapus.');
       }
+    } else {
+      console.warn('[ai-profile] UPDATE ai_enriched_profile=null dilewati; Supabase service client tidak tersedia.');
     }
   }
 
   if (!profileText) {
     const enrichment = await enrichProfileTextWithStatus(profileTextInput, { timeoutMs: 6000 });
     profileText = enrichment.profileText;
+    console.info(`[ai-profile] Web enrichment result: ${enrichment.enriched ? 'accepted' : 'fallback only'}; database save ${enrichment.enriched ? 'eligible' : 'skipped'}.`);
     if (enrichment.enriched) {
+      const serviceRoleAvailable = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+      console.info(`[ai-profile] SUPABASE_SERVICE_ROLE_KEY=${serviceRoleAvailable ? 'available' : 'missing'}; saving ai_enriched_profile.`);
       const supabaseService = getSupabaseServiceClient();
       if (supabaseService) {
         const { error: saveError } = await supabaseService
@@ -157,8 +186,12 @@ async function BusinessProfileLoader({ params }: PageProps) {
           .update({ ai_enriched_profile: enrichment.profileText })
           .eq('id', normalizedBusiness.id);
         if (saveError) {
-          console.error('[ai-profile] Gagal menyimpan enrichment legacy ke Supabase:', saveError.message);
+          console.error(`[ai-profile] UPDATE ai_enriched_profile gagal: ${safeSupabaseError(saveError)}`);
+        } else {
+          console.info('[ai-profile] UPDATE ai_enriched_profile berhasil.');
         }
+      } else {
+        console.warn('[ai-profile] UPDATE ai_enriched_profile dilewati; Supabase service client tidak tersedia.');
       }
     }
   }
