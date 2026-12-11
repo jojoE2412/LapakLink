@@ -103,6 +103,49 @@ test('fills a missing video summary from source profile data before saving parti
   assert.equal(inserts[0].ai_enriched_profile.videoSummary, profile.description);
 });
 
+test('does not save a Bot enrichment when every main field is unchanged source text', async () => {
+  const profile = {
+    business_name: 'Kedai Uji',
+    business_type: 'product',
+    description: 'Kopi dan roti',
+    address: 'Jl. Merdeka',
+    location: '',
+    operating_hours: 'Senin-Jumat 09.00-17.00',
+    price_range: 'Rp50000',
+    photo_urls: [],
+    video_url: null,
+  };
+  const sourceCopy = {
+    description: profile.description,
+    address: profile.address,
+    location: profile.address,
+    operatingHours: profile.operating_hours,
+    priceRange: profile.price_range,
+    informationSummary: 'Ringkasan dari profil.',
+    photoCaptions: [],
+    videoSummary: '',
+    tagline: '',
+  };
+  let inserted;
+  const supabase = {
+    from: () => ({
+      insert: async ([row]) => {
+        inserted = row;
+        return { error: null };
+      },
+    }),
+  };
+
+  const enrichment = await runWithProfileEnricher(async () => ({
+    enriched: true,
+    profileText: sourceCopy,
+  }), () => generateProfileEnrichment({ sendMessage: async () => {} }, 123, profile));
+  await insertBusinessWithEnrichment(supabase, { slug: 'kedai-uji' }, enrichment);
+
+  assert.equal(enrichment, null);
+  assert.deepEqual(inserted, { slug: 'kedai-uji' });
+});
+
 test('retries profile creation without the optional AI column if migration is absent', async () => {
   const inserts = [];
   const supabase = {

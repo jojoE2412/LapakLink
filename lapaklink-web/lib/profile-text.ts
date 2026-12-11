@@ -22,6 +22,25 @@ export interface ProfileTextEnrichment {
   tagline: string;
 }
 
+export function hasMeaningfulProfileEnrichment(
+  profile: ProfileTextEnrichment,
+  input: ProfileTextInput,
+): boolean {
+  const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('id-ID');
+  const candidates: Array<[string, string, boolean]> = [
+    [profile.description, input.description, true],
+    [profile.address, input.address || input.location, false],
+    [profile.operatingHours, input.operatingHours, false],
+    [profile.priceRange, input.priceRange, false],
+  ];
+
+  return candidates.some(([generated, source, allowEmptySource]) =>
+    generated.trim().length > 0 &&
+    (allowEmptySource || source.trim().length > 0) &&
+    normalize(generated) !== normalize(source),
+  );
+}
+
 export function parseStoredProfileText(value: unknown): ProfileTextEnrichment | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   const profile = value as Record<string, unknown>;

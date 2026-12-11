@@ -28,6 +28,7 @@ interface ProfileAiResponse {
   enriched_description?: unknown;
   enriched_tagline?: unknown;
   section_summaries?: unknown;
+  sourceKeys?: string[];
 }
 
 const SUCCESS_CACHE_TTL = 6 * 60 * 60 * 1000;
@@ -87,7 +88,7 @@ function createOriginalText(input: ProfileTextInput): ProfileTextEnrichment {
 function getCacheKey(input: ProfileTextInput, config: OpenRouterConfig | null, timeoutMs: number): string {
   return createHash('sha256')
     .update(JSON.stringify({
-      version: 5,
+      version: 6,
       profile: {
         name: input.businessName,
         category: input.businessType,
@@ -169,13 +170,22 @@ function parseResponse(value: unknown): ProfileAiResponse {
   if (typeof value !== 'string') throw new Error('OpenRouter response content is not text');
   const parsed: unknown = JSON.parse(extractJsonObject(value));
   if (!isRecord(parsed)) throw new Error('OpenRouter response is not a JSON object');
+  const sectionSummaries = parsed.section_summaries ?? parsed.sectionSummaries;
+  const summaries = isRecord(sectionSummaries)
+    ? {
+        information: sectionSummaries.information ?? sectionSummaries.informationSummary,
+        photo_captions: sectionSummaries.photo_captions ?? sectionSummaries.photoCaptions,
+        video: sectionSummaries.video ?? sectionSummaries.videoSummary,
+      }
+    : sectionSummaries;
   return {
-    formatted_schedule: parsed.formatted_schedule,
-    formatted_price: parsed.formatted_price,
-    formatted_address: parsed.formatted_address,
-    enriched_description: parsed.enriched_description,
-    enriched_tagline: parsed.enriched_tagline,
-    section_summaries: parsed.section_summaries,
+    formatted_schedule: parsed.formatted_schedule ?? parsed.operatingHours ?? parsed.operating_hours,
+    formatted_price: parsed.formatted_price ?? parsed.priceRange ?? parsed.price_range,
+    formatted_address: parsed.formatted_address ?? parsed.address,
+    enriched_description: parsed.enriched_description ?? parsed.description,
+    enriched_tagline: parsed.enriched_tagline ?? parsed.tagline,
+    section_summaries: summaries,
+    sourceKeys: Object.keys(parsed),
   };
 }
 
@@ -262,6 +272,27 @@ function hasValidGeneratedContent(result: ProfileAiResponse): boolean {
   ].some(isUsableGeneratedText);
 }
 
+function comparisonText(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('id-ID');
+}
+
+function getChangedPrimaryFields(input: ProfileTextInput, generated: ProfileAiResponse): string[] {
+  const candidates: Array<[string, unknown, string]> = [
+    ['description', generated.enriched_description, input.description],
+    ['address', generated.formatted_address, input.address || input.location],
+    ['operatingHours', generated.formatted_schedule, input.operatingHours],
+    ['priceRange', generated.formatted_price, input.priceRange],
+  ];
+
+  return candidates
+    .filter(([field, value, source]) =>
+      isUsableGeneratedText(value) &&
+      (field === 'description' || source.trim().length > 0) &&
+      comparisonText(value) !== comparisonText(source),
+    )
+    .map(([field]) => field);
+}
+
 async function requestProfileText(
   input: ProfileTextInput,
   original: ProfileTextEnrichment,
@@ -335,7 +366,21 @@ async function requestProfileText(
     console.error(`[ai-profile] OpenRouter response omitted or invalid fields: ${missingFields.join(', ')}; using source values for those fields.`);
   }
   if (!hasValidGeneratedContent(generated)) {
+    const responseKeys = generated.sourceKeys?.join(', ') || '(no JSON keys)';
+    console.warn(
+      `[ai-profile] OpenRouter JSON contained no recognized usable enrichment fields; ` +
+      `possible response key mismatch. Received keys: ${responseKeys}.`,
+    );
     throw new Error('OpenRouter response did not contain any valid enrichment fields');
+  }
+  const changedPrimaryFields = getChangedPrimaryFields(input, generated);
+  if (changedPrimaryFields.length === 0) {
+    const responseKeys = generated.sourceKeys?.join(', ') || '(no JSON keys)';
+    console.warn(
+      `[ai-profile] OpenRouter response did not change any primary profile text; treating it as fallback-only. ` +
+      `No changed field among description, address, operatingHours, priceRange. JSON keys: ${responseKeys}.`,
+    );
+    throw new Error('OpenRouter returned valid JSON but all primary fields were unchanged from the source profile');
   }
   const photoCount = Math.max(0, Math.min(5, Math.floor(input.photoCount)));
   const summaries = isRecord(generated.section_summaries) ? generated.section_summaries : {};

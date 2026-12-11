@@ -66,6 +66,22 @@ function mergeProfileTextWithSource(profileText, profile) {
   };
 }
 
+function hasChangedPrimaryField(profileText, profile) {
+  const normalize = (value) => sourceText(value).replace(/\s+/g, ' ').toLocaleLowerCase('id-ID');
+  const candidates = [
+    ['description', profileText.description, profile.description, true],
+    ['address', profileText.address, sourceText(profile.address) || sourceText(profile.location), false],
+    ['operatingHours', profileText.operatingHours, profile.operating_hours, false],
+    ['priceRange', profileText.priceRange, profile.price_range, false],
+  ];
+
+  return candidates.some(([, generated, source, allowEmptySource]) =>
+    isUsableText(generated) &&
+    (allowEmptySource || sourceText(source).length > 0) &&
+    normalize(generated) !== normalize(source),
+  );
+}
+
 function isMissingEnrichmentColumn(error) {
   return error?.code === '42703' ||
     error?.code === 'PGRST204' ||
@@ -86,7 +102,14 @@ async function generateProfileEnrichment(bot, chatId, profile) {
 
   try {
     const result = await enrichProfileText(toProfileTextInput(profile), { timeoutMs: 20000 });
-    return result?.enriched ? mergeProfileTextWithSource(result.profileText, profile) : null;
+    if (!result?.enriched) return null;
+
+    const merged = mergeProfileTextWithSource(result.profileText, profile);
+    if (!merged || !hasChangedPrimaryField(merged, profile)) {
+      console.warn('[ai-profile] Hasil enrichment Bot sama dengan teks sumber pada semua field utama; hasil fallback tidak akan disimpan.');
+      return null;
+    }
+    return merged;
   } catch (error) {
     console.error('[ai-profile] Pengayaan profil saat proses Telegram gagal:', error);
     return null;

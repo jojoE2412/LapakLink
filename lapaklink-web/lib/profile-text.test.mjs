@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getBusinessOpenStatus, parseStoredProfileText } from './profile-text.ts';
+import { getBusinessOpenStatus, hasMeaningfulProfileEnrichment, parseStoredProfileText } from './profile-text.ts';
 import { enrichProfileText, enrichProfileTextWithStatus } from './ai-profile-service.ts';
 
 const AI_ENV_KEYS = ['OPENROUTER_API_KEY', 'OPENROUTER_MODEL'];
@@ -334,6 +334,85 @@ test('uses source values for individual fields omitted by OpenRouter', async () 
   }
 });
 
+test('does not mark an unchanged source copy as successful enrichment', async () => {
+  const savedEnvironment = saveAiEnvironment();
+  const originalFetch = globalThis.fetch;
+  const originalWarn = console.warn;
+  const originalError = console.error;
+  const warnings = [];
+  const errors = [];
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  process.env.OPENROUTER_MODEL = 'openrouter/unchanged-output-test';
+  const input = makeInput();
+  globalThis.fetch = async () => makeOpenRouterResponse({
+    formatted_schedule: input.operatingHours,
+    formatted_price: input.priceRange,
+    formatted_address: input.address,
+    enriched_description: input.description,
+    section_summaries: {
+      information: 'Ringkasan dari profil.',
+      photo_captions: ['Foto usaha.'],
+      video: 'Video profil.',
+    },
+  });
+  console.warn = (message) => warnings.push(String(message));
+  console.error = (message) => errors.push(String(message));
+
+  try {
+    const result = await enrichProfileTextWithStatus(input);
+    assert.equal(result.enriched, false);
+    assert.deepEqual(result.profileText, {
+      description: input.description,
+      address: input.address,
+      location: input.location,
+      operatingHours: input.operatingHours,
+      priceRange: input.priceRange,
+      informationSummary: '',
+      photoCaptions: [],
+      videoSummary: '',
+      tagline: '',
+    });
+    assert.ok(warnings.some((message) => message.includes('fallback-only')));
+    assert.ok(errors.some((message) => message.includes('all primary fields were unchanged')));
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.warn = originalWarn;
+    console.error = originalError;
+    restoreAiEnvironment(savedEnvironment);
+  }
+});
+
+test('accepts camelCase OpenRouter keys and normalizes them into stored profile fields', async () => {
+  const savedEnvironment = saveAiEnvironment();
+  const originalFetch = globalThis.fetch;
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  process.env.OPENROUTER_MODEL = 'openrouter/camel-case-keys-test';
+  globalThis.fetch = async () => makeOpenRouterResponse({
+    operatingHours: 'Senin–Jumat · 09.00–17.00',
+    priceRange: 'Rp 50.000–Rp 100.000',
+    address: 'Jl. Merdeka No. 10, Bandung',
+    description: 'Kedai Uji menyediakan kopi dan roti pilihan.',
+    sectionSummaries: {
+      informationSummary: 'Kopi dan roti tersedia di Kedai Uji.',
+      photoCaptions: ['Pilihan kopi dan roti Kedai Uji.'],
+      videoSummary: 'Kenali Kedai Uji dan produknya.',
+    },
+  });
+
+  try {
+    const result = await enrichProfileTextWithStatus(makeInput());
+    assert.equal(result.enriched, true);
+    assert.equal(result.profileText.operatingHours, 'Senin–Jumat · 09.00–17.00');
+    assert.equal(result.profileText.priceRange, 'Rp 50.000–Rp 100.000');
+    assert.equal(result.profileText.address, 'Jl. Merdeka No. 10, Bandung');
+    assert.equal(result.profileText.description, 'Kedai Uji menyediakan kopi dan roti pilihan.');
+    assert.equal(result.profileText.videoSummary, 'Kenali Kedai Uji dan produknya.');
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreAiEnvironment(savedEnvironment);
+  }
+});
+
 test('reprocesses when any profile field or the OpenRouter model changes', async () => {
   const savedEnvironment = saveAiEnvironment();
   const originalFetch = globalThis.fetch;
@@ -400,4 +479,23 @@ test('parses saved AI profile JSON and rejects incomplete stored results', () =>
     tagline: '',
   });
   assert.equal(parseStoredProfileText({ ...stored, priceRange: undefined }), null);
+});
+
+test('rejects stored enrichment that only repeats original primary profile fields', () => {
+  const input = makeInput();
+  const repeated = {
+    description: input.description,
+    address: input.address,
+    location: input.location,
+    operatingHours: input.operatingHours,
+    priceRange: input.priceRange,
+    informationSummary: 'Ringkasan baru saja.',
+    photoCaptions: ['Caption yang tidak mengubah data utama.'],
+    videoSummary: 'Ringkasan video baru.',
+    tagline: 'Tagline baru.',
+  };
+  const changed = { ...repeated, operatingHours: 'Senin–Jumat · 09.00–17.00' };
+
+  assert.equal(hasMeaningfulProfileEnrichment(repeated, input), false);
+  assert.equal(hasMeaningfulProfileEnrichment(changed, input), true);
 });

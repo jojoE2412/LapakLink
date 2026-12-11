@@ -56,6 +56,106 @@ async function uploadTelegramMedia({
   }
 }
 
+function getStorageObjectPath(value, supabaseUrl, bucket = 'portfolio-images') {
+  if (typeof value !== 'string' || !value.trim() || !supabaseUrl) return null;
+
+  try {
+    const mediaUrl = new URL(value);
+    const projectUrl = new URL(supabaseUrl);
+    if (mediaUrl.origin !== projectUrl.origin) return null;
+
+    const segments = mediaUrl.pathname.split('/').filter(Boolean).map((segment) => decodeURIComponent(segment));
+    const objectIndex = segments.indexOf('object');
+    if (objectIndex < 0 || !['public', 'sign', 'authenticated'].includes(segments[objectIndex + 1])) return null;
+    if (segments[objectIndex + 2] !== bucket) return null;
+
+    const path = segments.slice(objectIndex + 3).join('/');
+    if (!path || path.split('/').some((segment) => !segment || segment === '.' || segment === '..' || segment.includes('\\'))) {
+      return null;
+    }
+    return path;
+  } catch {
+    return null;
+  }
+}
+
+function getProfileMediaUrls(profile) {
+  let photoUrls = profile?.photo_urls;
+  if (typeof photoUrls === 'string') {
+    try {
+      const parsed = JSON.parse(photoUrls);
+      photoUrls = Array.isArray(parsed) ? parsed : photoUrls.split(',');
+    } catch {
+      photoUrls = photoUrls.split(',');
+    }
+  }
+
+  return [
+    ...(Array.isArray(photoUrls) ? photoUrls : []),
+    profile?.video_url,
+  ].filter((url) => typeof url === 'string' && url.trim());
+}
+
+async function removeBusinessMedia(supabase, profile) {
+  const supabaseUrl = process.env.SUPABASE_URL || supabase?.supabaseUrl;
+  const paths = [...new Set(
+    getProfileMediaUrls(profile)
+      .map((url) => getStorageObjectPath(url, supabaseUrl))
+      .filter(Boolean),
+  )];
+  if (paths.length === 0) return;
+
+  try {
+    const { error } = await supabase.storage.from('portfolio-images').remove(paths);
+    if (error) throw error;
+  } catch (error) {
+    console.error('[media-cleanup] Gagal menghapus file Storage profil; profil tidak dihapus.', {
+      bucket: 'portfolio-images',
+      fileCount: paths.length,
+      reason: error?.message || String(error),
+    });
+    throw new Error('Supabase Storage media cleanup failed');
+  }
+}
+
+async function removeReplacedBusinessMedia(supabase, previousProfile, updatedProfile, field) {
+  const includePhotos = field === 'photo_urls';
+  const includeVideo = field === 'video_url';
+  const selectPaths = (profile) => {
+    const urls = [
+      ...(includePhotos ? (Array.isArray(profile?.photo_urls) ? profile.photo_urls : getProfileMediaUrls({ photo_urls: profile?.photo_urls })) : []),
+      ...(includeVideo ? [profile?.video_url] : []),
+    ];
+    return [...new Set(
+      urls
+        .map((url) => getStorageObjectPath(url, process.env.SUPABASE_URL || supabase?.supabaseUrl))
+        .filter(Boolean),
+    )];
+  };
+  const previousPaths = selectPaths(previousProfile);
+  const retainedPaths = new Set(selectPaths(updatedProfile));
+  const removedPaths = previousPaths.filter((path) => !retainedPaths.has(path));
+  if (removedPaths.length === 0) return;
+
+  try {
+    const { data, error } = await supabase.storage.from('portfolio-images').remove(removedPaths);
+    if (error) throw error;
+    if (!Array.isArray(data) || data.length < removedPaths.length) {
+      console.warn('[media-cleanup] Sebagian file media lama tidak ditemukan atau status penghapusannya tidak dapat dipastikan.', {
+        bucket: 'portfolio-images',
+        requestedCount: removedPaths.length,
+        removedCount: Array.isArray(data) ? data.length : null,
+      });
+    }
+  } catch (error) {
+    console.warn('[media-cleanup] Gagal menghapus file media lama; perubahan profil tetap tersimpan.', {
+      bucket: 'portfolio-images',
+      fileCount: removedPaths.length,
+      reason: error?.message || String(error),
+    });
+  }
+}
+
 function getMediaUploadFailureMessage(error) {
   const code = String(error?.uploadCode || '').toUpperCase();
   const details = String(error?.uploadMessage || '').toLowerCase();
@@ -87,4 +187,12 @@ function logMediaUploadFailure(label, error) {
   });
 }
 
-module.exports = { getMediaUploadFailureMessage, logMediaUploadFailure, uploadTelegramMedia };
+module.exports = {
+  getMediaUploadFailureMessage,
+  getProfileMediaUrls,
+  getStorageObjectPath,
+  logMediaUploadFailure,
+  removeBusinessMedia,
+  removeReplacedBusinessMedia,
+  uploadTelegramMedia,
+};

@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { notFound } from 'next/navigation';
 import { enrichProfileTextWithStatus } from '@/lib/ai-profile-service';
-import { parseStoredProfileText } from '@/lib/profile-text';
+import { hasMeaningfulProfileEnrichment, parseStoredProfileText } from '@/lib/profile-text';
 import BusinessProfileClient, { type BusinessProfileData } from './BusinessProfileClient';
 import './layouts/profile-shared.css';
 import './layouts/tema-standar/tema-standar.css';
@@ -125,8 +125,26 @@ async function BusinessProfileLoader({ params }: PageProps) {
     photoCount: normalizedBusiness.photo_urls.length,
     hasVideo: Boolean(normalizedBusiness.video_url),
   };
-  const storedProfileText = parseStoredProfileText(storedEnrichment);
+  const parsedStoredProfileText = parseStoredProfileText(storedEnrichment);
+  const storedProfileText = parsedStoredProfileText &&
+    hasMeaningfulProfileEnrichment(parsedStoredProfileText, profileTextInput)
+    ? parsedStoredProfileText
+    : null;
   let profileText = storedProfileText;
+
+  if (parsedStoredProfileText && !storedProfileText) {
+    console.warn('[ai-profile] Enrichment tersimpan tidak mengubah field utama; mengabaikan hasil fallback lama.');
+    const supabaseService = getSupabaseServiceClient();
+    if (supabaseService) {
+      const { error: clearError } = await supabaseService
+        .from('businesses')
+        .update({ ai_enriched_profile: null })
+        .eq('id', normalizedBusiness.id);
+      if (clearError) {
+        console.error('[ai-profile] Gagal menghapus enrichment fallback lama dari Supabase:', clearError.message);
+      }
+    }
+  }
 
   if (!profileText) {
     const enrichment = await enrichProfileTextWithStatus(profileTextInput, { timeoutMs: 6000 });

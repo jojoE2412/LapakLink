@@ -5,6 +5,45 @@ const {
   updateOwnedBusiness,
 } = require('../src/services/business-edit');
 
+function createMediaUpdateSupabase(previousProfile, onRemove) {
+  const updates = [];
+  let action = 'select';
+  const query = {
+    select(columns) {
+      if (action === 'select') this.selectedColumns = columns;
+      return this;
+    },
+    update(payload) {
+      action = 'update';
+      updates.push(payload);
+      return this;
+    },
+    eq() {
+      return this;
+    },
+    async maybeSingle() {
+      return action === 'select'
+        ? { data: previousProfile, error: null }
+        : { data: { id: previousProfile.id }, error: null };
+    },
+  };
+  return {
+    updates,
+    supabase: {
+      from: () => {
+        action = 'select';
+        return query;
+      },
+      storage: {
+        from(bucket) {
+          assert.equal(bucket, 'portfolio-images');
+          return { remove: onRemove };
+        },
+      },
+    },
+  };
+}
+
 test('lists businesses filtered to the requesting Telegram user', async () => {
   const calls = [];
   const expectedBusinesses = [{ id: 'profile-1', business_name: 'Warung' }];
@@ -72,6 +111,96 @@ test('updates a supported profile field only when both profile and owner match',
     ['eq', 'telegram_user_id', 12345],
     ['select', 'id'],
   ]);
+});
+
+test('removes replaced photo files after the new gallery is saved', async () => {
+  const savedSupabaseUrl = process.env.SUPABASE_URL;
+  process.env.SUPABASE_URL = 'https://project.supabase.co';
+  const removed = [];
+  const oldPhoto = 'https://project.supabase.co/storage/v1/object/public/portfolio-images/photos/old.jpg';
+  const retainedPhoto = 'https://project.supabase.co/storage/v1/object/public/portfolio-images/photos/keep.jpg';
+  const newPhoto = 'https://project.supabase.co/storage/v1/object/public/portfolio-images/photos/new.jpg';
+  const previousProfile = {
+    id: 'profile-1',
+    photo_urls: [oldPhoto, retainedPhoto],
+    video_url: null,
+  };
+  const { supabase, updates } = createMediaUpdateSupabase(previousProfile, async (paths) => {
+    removed.push(paths);
+    return { data: paths.map((name) => ({ name })), error: null };
+  });
+
+  try {
+    const updated = await updateOwnedBusiness(
+      supabase,
+      12345,
+      'profile-1',
+      'photo_urls',
+      [retainedPhoto, newPhoto],
+    );
+
+    assert.equal(updated, true);
+    assert.deepEqual(updates, [{ photo_urls: [retainedPhoto, newPhoto], ai_enriched_profile: null }]);
+    assert.deepEqual(removed, [['photos/old.jpg']]);
+  } finally {
+    if (savedSupabaseUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = savedSupabaseUrl;
+  }
+});
+
+test('removes the old Storage video after deleting the video from the profile', async () => {
+  const savedSupabaseUrl = process.env.SUPABASE_URL;
+  process.env.SUPABASE_URL = 'https://project.supabase.co';
+  const removed = [];
+  const previousProfile = {
+    id: 'profile-1',
+    photo_urls: [],
+    video_url: 'https://project.supabase.co/storage/v1/object/public/portfolio-images/videos/old.mp4',
+  };
+  const { supabase, updates } = createMediaUpdateSupabase(previousProfile, async (paths) => {
+    removed.push(paths);
+    return { data: paths.map((name) => ({ name })), error: null };
+  });
+
+  try {
+    const updated = await updateOwnedBusiness(supabase, 12345, 'profile-1', 'video_url', null);
+
+    assert.equal(updated, true);
+    assert.deepEqual(updates, [{ video_url: null, ai_enriched_profile: null }]);
+    assert.deepEqual(removed, [['videos/old.mp4']]);
+  } finally {
+    if (savedSupabaseUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = savedSupabaseUrl;
+  }
+});
+
+test('keeps the profile update successful and logs a warning if old-file cleanup fails', async () => {
+  const savedSupabaseUrl = process.env.SUPABASE_URL;
+  const originalWarn = console.warn;
+  process.env.SUPABASE_URL = 'https://project.supabase.co';
+  const warnings = [];
+  console.warn = (message) => warnings.push(String(message));
+  const previousProfile = {
+    id: 'profile-1',
+    photo_urls: [],
+    video_url: 'https://project.supabase.co/storage/v1/object/public/portfolio-images/videos/old.mp4',
+  };
+  const { supabase, updates } = createMediaUpdateSupabase(previousProfile, async () => ({
+    data: null,
+    error: new Error('Storage unavailable'),
+  }));
+
+  try {
+    const updated = await updateOwnedBusiness(supabase, 12345, 'profile-1', 'video_url', 'https://youtu.be/new-video');
+
+    assert.equal(updated, true);
+    assert.equal(updates.length, 1);
+    assert.ok(warnings.some((message) => message.includes('perubahan profil tetap tersimpan')));
+  } finally {
+    console.warn = originalWarn;
+    if (savedSupabaseUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = savedSupabaseUrl;
+  }
 });
 
 test('retries profile update without AI JSON when the optional database column is missing', async () => {
