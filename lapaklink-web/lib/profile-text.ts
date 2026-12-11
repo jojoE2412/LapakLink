@@ -26,18 +26,23 @@ export function hasMeaningfulProfileEnrichment(
   profile: ProfileTextEnrichment,
   input: ProfileTextInput,
 ): boolean {
-  const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('id-ID');
-  const candidates: Array<[string, string, boolean]> = [
-    [profile.description, input.description, true],
-    [profile.address, input.address || input.location, false],
-    [profile.operatingHours, input.operatingHours, false],
-    [profile.priceRange, input.priceRange, false],
+  const normalize = (value: string, field: string) => {
+    const normalized = value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('id-ID');
+    return field === 'description'
+      ? normalized.replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+      : normalized;
+  };
+  const candidates: Array<[string, string, string, boolean]> = [
+    ['description', profile.description, input.description, true],
+    ['address', profile.address, input.address || input.location, false],
+    ['operatingHours', profile.operatingHours, input.operatingHours, false],
+    ['priceRange', profile.priceRange, input.priceRange, false],
   ];
 
-  return candidates.some(([generated, source, allowEmptySource]) =>
+  return candidates.some(([field, generated, source, allowEmptySource]) =>
     generated.trim().length > 0 &&
     (allowEmptySource || source.trim().length > 0) &&
-    normalize(generated) !== normalize(source),
+    normalize(generated, field) !== normalize(source, field),
   );
 }
 

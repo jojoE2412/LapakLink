@@ -76,7 +76,9 @@ test('enriches Telegram business input with a bounded timeout', async () => {
       photoCount: 1,
       hasVideo: false,
     });
-    assert.deepEqual(receivedOptions, { timeoutMs: 20000 });
+    assert.equal(receivedOptions.timeoutMs, 20000);
+    assert.match(receivedOptions.additionalInstructions, /tulis ulang deskripsi mentah/);
+    assert.match(receivedOptions.additionalInstructions, /08\.00 - 17\.00 WIB/);
     assert.equal(sentMessages.length, 1);
     assert.match(sentMessages[0][1], /Sedang merapikan/);
   } finally {
@@ -99,7 +101,11 @@ test('fills a missing video summary from source profile data before saving parti
   };
   const partialProfileText = {
     description: 'Kedai Uji menyajikan kopi dan roti.',
+    address: 'Jl. Merdeka No. 8',
     operatingHours: 'Senin–Jumat · 09.00–17.00',
+    informationSummary: 'Kedai Uji melayani pelanggan pada hari kerja.',
+    photoCaptions: ['Dokumentasi AI pilihan kopi Kedai Uji.'],
+    tagline: 'Temukan kopi favorit Anda.',
     videoSummary: '',
   };
   const result = await runWithProfileEnricher(async () => ({
@@ -119,9 +125,16 @@ test('fills a missing video summary from source profile data before saving parti
   assert.equal(result.description, partialProfileText.description);
   assert.equal(result.operatingHours, partialProfileText.operatingHours);
   assert.equal(result.videoSummary, profile.description);
-  assert.equal(result.photoCaptions[0], profile.description);
-  assert.match(result.informationSummary, /Kisaran harga: Rp50000/);
+  assert.deepEqual(result.photoCaptions, partialProfileText.photoCaptions);
+  assert.equal(result.informationSummary, partialProfileText.informationSummary);
   await insertBusinessWithEnrichment(supabase, { slug: 'kedai-uji' }, result);
+  assert.equal(inserts[0].ai_enriched_profile.description, partialProfileText.description);
+  assert.equal(inserts[0].ai_enriched_profile.operatingHours, partialProfileText.operatingHours);
+  assert.equal(inserts[0].ai_enriched_profile.priceRange, profile.price_range);
+  assert.equal(inserts[0].ai_enriched_profile.address, partialProfileText.address);
+  assert.equal(inserts[0].ai_enriched_profile.informationSummary, partialProfileText.informationSummary);
+  assert.deepEqual(inserts[0].ai_enriched_profile.photoCaptions, partialProfileText.photoCaptions);
+  assert.equal(inserts[0].ai_enriched_profile.tagline, partialProfileText.tagline);
   assert.equal(inserts[0].ai_enriched_profile.videoSummary, profile.description);
 });
 
@@ -138,7 +151,7 @@ test('does not save a Bot enrichment when every main field is unchanged source t
     video_url: null,
   };
   const sourceCopy = {
-    description: profile.description,
+    description: `  ${profile.description.toUpperCase()}!!! `,
     address: profile.address,
     location: profile.address,
     operatingHours: profile.operating_hours,

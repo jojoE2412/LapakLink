@@ -1,5 +1,10 @@
 const { getProfileEnricher } = require('./profile-enrichment-context');
 
+const BOT_REWRITE_INSTRUCTIONS = [
+  'Untuk profil yang diproses lewat Telegram, tulis ulang deskripsi mentah menjadi kalimat promosi yang rapi dan berbeda susunannya, bukan sekadar mengubah kapitalisasi/tanda baca.',
+  'Rapi-kan jam ke format 08.00 - 17.00 WIB, harga ke format Mulai Rp 15.000, dan alamat ke ejaan yang mudah dibaca tanpa mengubah fakta input.',
+].join(' ');
+
 function getOpenRouterModel() {
   return process.env.OPENROUTER_MODEL?.trim() || 'openrouter/free';
 }
@@ -84,7 +89,12 @@ function mergeProfileTextWithSource(profileText, profile) {
 }
 
 function getChangedPrimaryFields(profileText, profile) {
-  const normalize = (value) => sourceText(value).replace(/\s+/g, ' ').toLocaleLowerCase('id-ID');
+  const normalize = (value, field) => {
+    const normalized = sourceText(value).normalize('NFKC').replace(/\s+/g, ' ').toLocaleLowerCase('id-ID');
+    return field === 'description'
+      ? normalized.replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+      : normalized;
+  };
   const candidates = [
     ['description', profileText.description, profile.description, true],
     ['address', profileText.address, sourceText(profile.address) || sourceText(profile.location), false],
@@ -93,10 +103,10 @@ function getChangedPrimaryFields(profileText, profile) {
   ];
 
   return candidates
-    .filter(([, generated, source, allowEmptySource]) =>
+    .filter(([field, generated, source, allowEmptySource]) =>
       isUsableText(generated) &&
       (allowEmptySource || sourceText(source).length > 0) &&
-      normalize(generated) !== normalize(source),
+      normalize(generated, field) !== normalize(source, field),
     )
     .map(([field]) => field);
 }
@@ -128,7 +138,10 @@ async function generateProfileEnrichment(bot, chatId, profile) {
   }
 
   try {
-    const result = await enrichProfileText(toProfileTextInput(profile), { timeoutMs: 20000 });
+    const result = await enrichProfileText(toProfileTextInput(profile), {
+      timeoutMs: 20000,
+      additionalInstructions: BOT_REWRITE_INSTRUCTIONS,
+    });
     if (!result?.enriched) {
       console.warn('[ai-profile] Telegram enrichment returned fallback; ai_enriched_profile will remain null.');
       return null;

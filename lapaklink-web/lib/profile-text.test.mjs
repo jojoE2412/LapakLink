@@ -170,6 +170,9 @@ test('uses OpenRouter JSON output and caches an identical profile request', asyn
     assert.deepEqual(requestedTimeouts, [20000]);
     assert.equal(requestBody.messages[0].role, 'system');
     assert.match(requestBody.messages[0].content, /objek JSON valid/);
+    assert.match(requestBody.messages[0].content, /Jangan menyalin deskripsi mentah/);
+    assert.match(requestBody.messages[0].content, /jualan nasi enak murah/);
+    assert.match(requestBody.messages[0].content, /Mulai Rp 15\.000/);
     assert.deepEqual(promptData, {
       business_name: input.businessName,
       business_type: input.businessType,
@@ -186,6 +189,13 @@ test('uses OpenRouter JSON output and caches an identical profile request', asyn
     assert.equal(first.address, 'Jl. Merdeka No. 10, Bandung');
     assert.equal(first.description, 'Kedai Uji menyediakan kopi dan roti {menu pilihan} di Bandung.');
     assert.equal(first.tagline, 'Kopi dan roti untuk menemani hari.');
+    assert.equal(first.informationSummary, 'Buka Senin, Rabu, dan Jumat; kisaran harga Rp 50.000–Rp 100.000.');
+    assert.deepEqual(first.photoCaptions, ['Dokumentasi produk Kedai Uji.']);
+    assert.equal(first.videoSummary, 'Video profil Kedai Uji.');
+    const updatePayload = { ai_enriched_profile: first };
+    assert.equal(updatePayload.ai_enriched_profile.description, 'Kedai Uji menyediakan kopi dan roti {menu pilihan} di Bandung.');
+    assert.equal(updatePayload.ai_enriched_profile.operatingHours, 'Senin, Rabu, Jumat · 09.00–21.00 · Hari lainnya tutup');
+    assert.equal(updatePayload.ai_enriched_profile.priceRange, 'Rp 50.000–Rp 100.000');
     assert.deepEqual(second, first);
   } finally {
     globalThis.fetch = originalFetch;
@@ -349,7 +359,7 @@ test('does not mark an unchanged source copy as successful enrichment', async ()
     formatted_schedule: input.operatingHours,
     formatted_price: input.priceRange,
     formatted_address: input.address,
-    enriched_description: input.description,
+    enriched_description: `  ${input.description.toUpperCase()}!!! `,
     section_summaries: {
       information: 'Ringkasan dari profil.',
       photo_captions: ['Foto usaha.'],
@@ -485,7 +495,7 @@ test('parses saved AI profile JSON and rejects incomplete stored results', () =>
 test('rejects stored enrichment that only repeats original primary profile fields', () => {
   const input = makeInput();
   const repeated = {
-    description: input.description,
+    description: `  ${input.description.toUpperCase()}!!! `,
     address: input.address,
     location: input.location,
     operatingHours: input.operatingHours,
