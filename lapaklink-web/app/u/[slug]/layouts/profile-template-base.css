@@ -239,6 +239,16 @@
   color: var(--ll-text-muted)!important;
 }
 
+.ll-site .ll-screen-profile .ll-hero .ll-eyebrow > span {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background-color: var(--ll-accent-bg);
+  color: var(--ll-accent-text)!important;
+  line-height: 1.2;
+}
+
 .ll-site .ll-screen :where(p, small, i, .ll-eyebrow) {
   color: var(--ll-text-muted);
 }

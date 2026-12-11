@@ -19,7 +19,7 @@ export default function TemaRamaiGaul({ palette, brand, navigation, actions, her
         <div className="ll-playful-bento ll-playful-photos">{content.photos.map((photo, index) => <Reveal key={`${photo}-${index}`} motion={revealMotion} delay={index * 0.05} className={`playful-photo-${index + 1}`}><PhotoTile content={content} photo={photo} index={index} onPhotoClick={onPhotoClick} featured={index === 0} /></Reveal>)}</div>
       </section>
       <section style={chapterStyle} id="video" data-profile-section className="ll-screen ll-screen-video ll-playful-media">
-        <span className="ll-playful-corner">PLAY</span><Reveal motion={revealMotion} className="ll-playful-video-title"><small>VIDEO / 03</small><h2>PUTAR CERITANYA!</h2></Reveal>
+        <div className="ll-playful-section-heading"><div className="ll-playful-section-tag">VIDEO / 03</div><Reveal motion={revealMotion} className="ll-playful-video-title"><h2>PUTAR CERITANYA!</h2></Reveal></div>
         <Reveal motion={revealMotion} className="ll-playful-video-frame"><VideoPlayer content={content} title={`Video ${content.businessName}`} /><span className="ll-video-sticker">WOW!</span></Reveal>
         <Reveal motion={revealMotion} className="ll-playful-video-copy"><p>{content.videoSummary}</p></Reveal>
         {content.waLink && <a className="ll-primary" href={content.waLink}>Chat sekarang ↗</a>}

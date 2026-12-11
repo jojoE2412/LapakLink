@@ -29,7 +29,7 @@
 .ll-site[data-layout="tema-ramai-gaul"] .ll-playful-content { gap:clamp(20px,3vh,32px); }
 .ll-site[data-layout="tema-ramai-gaul"] .ll-playful-section-heading { display:flex;flex-direction:column;align-items:flex-start;gap:14px;width:min(100%,890px)!important;max-width:890px!important;margin:0 auto!important; }
 .ll-site[data-layout="tema-ramai-gaul"] .ll-playful-section-heading .ll-playful-section-tag { width:fit-content!important;max-width:100%;margin:0;transform:rotate(-2deg); }
-.ll-site[data-layout="tema-ramai-gaul"] :is(.ll-playful-title,.ll-playful-gallery-title) { width:fit-content!important;max-width:100%;margin:0; }
+.ll-site[data-layout="tema-ramai-gaul"] :is(.ll-playful-title,.ll-playful-gallery-title,.ll-playful-video-title) { width:fit-content!important;max-width:100%;margin:0; }
 .ll-site[data-layout="tema-ramai-gaul"] .ll-playful-bento { width:100%;max-width:890px!important;margin-inline:auto; }
 .ll-site[data-layout="tema-ramai-gaul"] .ll-playful-title h2 { line-height:.96; }
 .ll-site[data-layout="tema-ramai-gaul"] .ll-playful-title p { margin:12px 0 0;color:var(--ll-text-muted);font-size:14px;line-height:1.5; }
