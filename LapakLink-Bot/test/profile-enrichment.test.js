@@ -3,9 +3,64 @@ const test = require('node:test');
 const {
   generateProfileEnrichment,
   insertBusinessWithEnrichment,
+  refreshStoredBusinessEnrichment,
   safeDiagnosticReason,
 } = require('../src/services/profile-enrichment');
 const { runWithProfileEnricher } = require('../src/services/profile-enrichment-context');
+
+function makeEditableProfile(overrides = {}) {
+  return {
+    id: 'profile-1',
+    telegram_user_id: 123,
+    business_name: 'Kedai Uji',
+    business_type: 'product',
+    description: 'Kopi dan roti',
+    address: 'Jl. Merdeka',
+    operating_hours: 'Senin-Jumat 09.00-17.00',
+    price_range: 'Rp50000',
+    photo_urls: ['foto-lama.jpg'],
+    video_url: null,
+    theme: 'minimal-modern',
+    whatsapp_number: '628123456789',
+    ai_enriched_profile: {
+      description: 'Kedai Uji menyajikan kopi dan roti pilihan. Pelanggan dapat menikmati produk yang tersedia setiap hari.',
+      address: 'Jl. Merdeka No. 10',
+      operatingHours: 'Senin-Jumat: 09.00 - 17.00 WIB',
+      priceRange: 'Mulai Rp 50.000',
+      informationSummary: 'Kedai Uji menyajikan kopi dan roti pilihan untuk pelanggan. Produk tersedia sesuai informasi yang disampaikan pemilik usaha. Jam operasional berlangsung pada hari kerja. Kisaran harga produk mulai Rp 50.000. Lokasi usaha berada di Jl. Merdeka No. 10.',
+      photoCaptions: ['Pilihan kopi dan roti Kedai Uji.'],
+      videoSummary: '',
+      tagline: 'Temukan kopi dan roti pilihan',
+    },
+    ...overrides,
+  };
+}
+
+function createRefreshSupabase(profile) {
+  const updates = [];
+  return {
+    updates,
+    from() {
+      const query = {
+        select() {
+          return this;
+        },
+        update(payload) {
+          updates.push(payload);
+          return this;
+        },
+        eq() {
+          return this;
+        },
+        maybeSingle: async () => ({ data: profile, error: null }),
+        then(resolve, reject) {
+          return Promise.resolve({ error: null }).then(resolve, reject);
+        },
+      };
+      return query;
+    },
+  };
+}
 
 function countSentences(value) {
   const withoutNumbers = value
@@ -261,4 +316,97 @@ test('retries profile creation without the optional AI column if migration is ab
     { ...profile, ai_enriched_profile: aiProfile },
     profile,
   ]);
+});
+
+test('preserves existing valid enrichment without OpenRouter for media, theme, or contact-only edits', async (t) => {
+  const originalProfileText = {
+    business_name: 'Kedai Uji',
+    business_type: 'product',
+    description: 'Kopi dan roti',
+    address: 'Jl. Merdeka',
+    operating_hours: 'Senin-Jumat 09.00-17.00',
+    price_range: 'Rp50000',
+  };
+  const nonTextChanges = [
+    ['photo edit', { photo_urls: ['foto-baru.jpg'] }],
+    ['video edit', { video_url: 'https://youtu.be/new-video' }],
+    ['theme edit', { theme: 'warm' }],
+    ['contact edit', { whatsapp_number: '628987654321' }],
+  ];
+
+  for (const [name, changedFields] of nonTextChanges) {
+    await t.test(name, async () => {
+      let enrichmentCalls = 0;
+      const profile = makeEditableProfile(changedFields);
+      const { supabase, updates } = (() => {
+        const result = createRefreshSupabase(profile);
+        return { supabase: result, updates: result.updates };
+      })();
+      const result = await runWithProfileEnricher(async () => {
+        enrichmentCalls += 1;
+        throw new Error('OpenRouter must not be called for non-text edits');
+      }, () => refreshStoredBusinessEnrichment(
+        { sendMessage: async () => {} },
+        supabase,
+        123,
+        123,
+        'profile-1',
+        originalProfileText,
+      ));
+
+      assert.equal(result, 'preserved');
+      assert.equal(enrichmentCalls, 0);
+      assert.deepEqual(updates, []);
+      assert.equal(profile.ai_enriched_profile.description.startsWith('Kedai Uji menyajikan'), true);
+    });
+  }
+});
+
+test('regenerates enrichment when an AI-relevant text field changes', async () => {
+  const originalProfileText = {
+    business_name: 'Kedai Uji',
+    business_type: 'product',
+    description: 'Kopi dan roti',
+    address: 'Jl. Merdeka',
+    operating_hours: 'Senin-Jumat 09.00-17.00',
+    price_range: 'Rp50000',
+  };
+  const profile = makeEditableProfile({
+    description: 'Kopi dan roti rumahan dengan pilihan baru',
+    ai_enriched_profile: null,
+  });
+  const { supabase, updates } = (() => {
+    const result = createRefreshSupabase(profile);
+    return { supabase: result, updates: result.updates };
+  })();
+  let enrichmentCalls = 0;
+
+  const result = await runWithProfileEnricher(async () => {
+    enrichmentCalls += 1;
+    return {
+      enriched: true,
+      profileText: {
+        description: 'Kedai Uji menyajikan kopi dan roti rumahan dengan pilihan baru. Pelanggan dapat menikmati sajian yang tersedia.',
+        address: 'Jl. Merdeka No. 10',
+        operatingHours: 'Senin-Jumat: 09.00 - 17.00 WIB',
+        priceRange: 'Mulai Rp 50.000',
+        informationSummary: 'Kedai Uji menyajikan kopi dan roti rumahan dengan pilihan baru. Produk tersedia untuk pelanggan. Jam operasional berlangsung pada hari kerja. Kisaran harga mulai Rp 50.000. Lokasi usaha berada di Jl. Merdeka No. 10.',
+        photoCaptions: ['Pilihan kopi dan roti Kedai Uji.'],
+        videoSummary: '',
+        tagline: 'Temukan kopi dan roti pilihan',
+      },
+    };
+  }, () => refreshStoredBusinessEnrichment(
+    { sendMessage: async () => {} },
+    supabase,
+    123,
+    123,
+    'profile-1',
+    originalProfileText,
+  ));
+
+  assert.equal(result, 'refreshed');
+  assert.equal(enrichmentCalls, 1);
+  assert.equal(updates.length, 1);
+  assert.match(updates[0].ai_enriched_profile.description, /pilihan baru/);
 });

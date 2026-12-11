@@ -138,13 +138,14 @@ async function BusinessProfileLoader({ params }: PageProps) {
     hasVideo: Boolean(normalizedBusiness.video_url),
   };
   const parsedStoredProfileText = parseStoredProfileText(storedEnrichment);
-  const storedProfileText = parsedStoredProfileText &&
-    hasMeaningfulProfileEnrichment(parsedStoredProfileText, profileTextInput)
-    ? parsedStoredProfileText
-    : null;
+  const shouldReuseStoredProfileText = Boolean(
+    parsedStoredProfileText &&
+    hasMeaningfulProfileEnrichment(parsedStoredProfileText, profileTextInput),
+  );
+  const storedProfileText = shouldReuseStoredProfileText ? parsedStoredProfileText : null;
   let profileText = storedProfileText;
 
-  if (storedProfileText) {
+  if (shouldReuseStoredProfileText) {
     console.info('[ai-profile] ai_enriched_profile Supabase dipakai; field utama berbeda dari teks profil saat ini.');
   } else if (storedEnrichment === null || storedEnrichment === undefined) {
     console.info('[ai-profile] ai_enriched_profile Supabase masih null; akan mencoba enrichment.');

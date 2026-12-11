@@ -25,6 +25,22 @@ const TEXT_FIELDS = new Set([
   'video_url',
 ]);
 
+const ENRICHMENT_TEXT_FIELDS = new Set([
+  'business_name',
+  'business_type',
+  'description',
+  'address',
+  'operating_hours',
+  'price_range',
+]);
+
+function normalizeTextValue(value) {
+  return String(value ?? '')
+    .normalize('NFKC')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
 async function listOwnedBusinesses(supabase, telegramUserId) {
   const { data, error } = await supabase
     .from('businesses')
@@ -42,7 +58,7 @@ async function listOwnedBusinesses(supabase, telegramUserId) {
 async function getOwnedBusiness(supabase, telegramUserId, businessId) {
   const { data, error } = await supabase
     .from('businesses')
-    .select('id, slug, business_name, business_type, theme')
+    .select('id, slug, business_name, business_type, description, address, operating_hours, price_range, theme')
     .eq('id', businessId)
     .eq('telegram_user_id', telegramUserId)
     .maybeSingle();
@@ -60,6 +76,7 @@ async function updateOwnedBusiness(supabase, telegramUserId, businessId, field, 
   }
 
   let previousMedia = null;
+  let previousTextValue = null;
   if (field === 'photo_urls' || field === 'video_url') {
     const { data, error } = await supabase
       .from('businesses')
@@ -70,10 +87,21 @@ async function updateOwnedBusiness(supabase, telegramUserId, businessId, field, 
     if (error) throw error;
     if (!data) return false;
     previousMedia = data;
+  } else if (ENRICHMENT_TEXT_FIELDS.has(field)) {
+    const { data, error } = await supabase
+      .from('businesses')
+      .select(field)
+      .eq('id', businessId)
+      .eq('telegram_user_id', telegramUserId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return false;
+    previousTextValue = data[field];
   }
 
   const update = { [field]: value };
-  const shouldInvalidateEnrichment = !['theme', 'maps_url', 'whatsapp_number'].includes(field);
+  const shouldInvalidateEnrichment = ENRICHMENT_TEXT_FIELDS.has(field) &&
+    normalizeTextValue(previousTextValue) !== normalizeTextValue(value);
   if (shouldInvalidateEnrichment) update.ai_enriched_profile = null;
   console.info(
     `[ai-profile] Profile edit update starting: field=${field}, ` +
@@ -156,6 +184,7 @@ async function deleteOwnedBusiness(supabase, telegramUserId, businessId) {
 
 module.exports = {
   EDITABLE_FIELDS,
+  ENRICHMENT_TEXT_FIELDS,
   deleteOwnedBusiness,
   getOwnedBusiness,
   listOwnedBusinesses,

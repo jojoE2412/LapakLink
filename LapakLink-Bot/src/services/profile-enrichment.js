@@ -46,6 +46,24 @@ function sourceText(value) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+function normalizeComparableText(value) {
+  return sourceText(value).normalize('NFKC').replace(/\s+/g, ' ');
+}
+
+function hasAiRelevantTextChanged(previousProfile, currentProfile) {
+  if (!previousProfile || typeof previousProfile !== 'object') return false;
+  return [
+    'business_name',
+    'business_type',
+    'description',
+    'address',
+    'operating_hours',
+    'price_range',
+  ].some((field) =>
+    normalizeComparableText(previousProfile[field]) !== normalizeComparableText(currentProfile[field]),
+  );
+}
+
 function isUsableText(value) {
   const withoutStructuredNumbers = typeof value === 'string'
     ? value
@@ -73,12 +91,19 @@ function sourceInformationSummary(profile) {
 function mergeProfileTextWithSource(profileText, profile) {
   if (!profileText || typeof profileText !== 'object' || Array.isArray(profileText)) return null;
 
+  const sectionSummaries = profileText.section_summaries && typeof profileText.section_summaries === 'object'
+    ? profileText.section_summaries
+    : {};
   const description = sourceText(profile.description);
   const businessName = sourceText(profile.business_name);
   const photoFallback = description || businessName;
   const videoFallback = description || businessName;
   const photoCount = Math.max(0, Math.min(5, Array.isArray(profile.photo_urls) ? profile.photo_urls.length : 0));
-  const captions = Array.isArray(profileText.photoCaptions) ? profileText.photoCaptions : [];
+  const captions = Array.isArray(profileText.photoCaptions)
+    ? profileText.photoCaptions
+    : Array.isArray(sectionSummaries.photo_captions)
+      ? sectionSummaries.photo_captions
+      : [];
   const pickText = (value, fallback, limit) => (isUsableText(value) ? value.trim().slice(0, limit) : fallback.slice(0, limit));
   const generatedSchedule = [
     profileText.operating_hours,
@@ -86,6 +111,10 @@ function mergeProfileTextWithSource(profileText, profile) {
     profileText.operatingHours,
   ].find(isUsableText);
   const operatingHours = pickText(generatedSchedule, sourceText(profile.operating_hours), 240);
+  const generatedInformation = profileText.informationSummary ?? sectionSummaries.information;
+  const generatedPriceRange = profileText.priceRange ?? profileText.price_range;
+  const generatedVideoSummary = profileText.videoSummary ?? sectionSummaries.video;
+  const generatedTagline = profileText.tagline ?? profileText.enriched_tagline;
 
   const mergedProfileText = {
     ...profileText,
@@ -93,15 +122,15 @@ function mergeProfileTextWithSource(profileText, profile) {
     address: pickText(profileText.address, sourceText(profile.address) || sourceText(profile.location), 320),
     location: pickText(profileText.location, sourceText(profile.location) || sourceText(profile.address), 320),
     operatingHours,
-    priceRange: pickText(profileText.priceRange, sourceText(profile.price_range), 180),
-    informationSummary: pickText(profileText.informationSummary, sourceInformationSummary(profile), 900),
+    priceRange: pickText(generatedPriceRange, sourceText(profile.price_range), 180),
+    informationSummary: pickText(generatedInformation, sourceInformationSummary(profile), 900),
     photoCaptions: Array.from({ length: photoCount }, (_, index) =>
       pickText(captions[index], photoFallback, 100),
     ),
     videoSummary: profile.video_url
-      ? pickText(profileText.videoSummary, videoFallback, 240)
+      ? pickText(generatedVideoSummary, videoFallback, 240)
       : '',
-    tagline: pickText(profileText.tagline, photoFallback, 160),
+    tagline: pickText(generatedTagline, photoFallback, 160),
   };
   if ('operating_hours' in profileText || 'formatted_schedule' in profileText) {
     mergedProfileText.operating_hours = operatingHours;
@@ -137,6 +166,22 @@ function isMissingEnrichmentColumn(error) {
   return error?.code === '42703' ||
     error?.code === 'PGRST204' ||
     /ai_enriched_profile/i.test(error?.message || '');
+}
+
+function isValidStoredEnrichment(profile) {
+  const stored = profile?.ai_enriched_profile;
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return false;
+
+  const hasRequiredText = [
+    stored.description,
+    stored.address,
+    stored.operatingHours ?? stored.operating_hours ?? stored.formatted_schedule,
+    stored.priceRange ?? stored.price_range,
+  ].every((value) => typeof value === 'string' && value.trim().length > 0);
+  if (!hasRequiredText) return false;
+
+  const merged = mergeProfileTextWithSource(stored, profile);
+  return Boolean(merged && getChangedPrimaryFields(merged, profile).length > 0);
 }
 
 async function generateProfileEnrichment(bot, chatId, profile) {
@@ -212,8 +257,8 @@ async function insertBusinessWithEnrichment(supabase, payload, aiEnrichedProfile
   console.info('[ai-profile] New profile retry INSERT succeeded; ai_enriched_profile=null.');
 }
 
-async function refreshStoredBusinessEnrichment(bot, supabase, chatId, telegramUserId, businessId) {
-  console.info(`[ai-profile] Edit finish refresh starting: businessId=${businessId}, model="${getOpenRouterModel()}".`);
+async function refreshStoredBusinessEnrichment(bot, supabase, chatId, telegramUserId, businessId, originalProfileText) {
+  console.info(`[ai-profile] Edit finish checking stored enrichment: businessId=${businessId}, model="${getOpenRouterModel()}".`);
   const { data: profile, error } = await supabase
     .from('businesses')
     .select('*')
@@ -227,13 +272,19 @@ async function refreshStoredBusinessEnrichment(bot, supabase, chatId, telegramUs
   }
   if (!profile) {
     console.warn('[ai-profile] Edit finish found no owned profile; enrichment update skipped.');
-    return false;
+    return 'not-found';
+  }
+
+  const textChanged = hasAiRelevantTextChanged(originalProfileText, profile);
+  if (!textChanged && isValidStoredEnrichment(profile)) {
+    console.info('[ai-profile] Existing valid enrichment preserved; no AI-relevant text changed.');
+    return 'preserved';
   }
 
   const aiEnrichedProfile = await generateProfileEnrichment(bot, chatId, profile);
   if (!aiEnrichedProfile) {
     console.warn('[ai-profile] Edit finish has no accepted AI result; ai_enriched_profile was not updated.');
-    return false;
+    return 'skipped';
   }
 
   const { error: updateError } = await supabase
@@ -244,14 +295,14 @@ async function refreshStoredBusinessEnrichment(bot, supabase, chatId, telegramUs
 
   if (updateError && isMissingEnrichmentColumn(updateError)) {
     console.error('[ai-profile] Kolom businesses.ai_enriched_profile belum tersedia; hasil AI tidak disimpan. Jalankan migrasi SQL.');
-    return false;
+    return 'skipped';
   }
   if (updateError) {
     console.error(`[ai-profile] Edit finish UPDATE ai_enriched_profile failed: code=${updateError.code || 'unknown'}, ${safeDiagnosticReason(updateError)}.`);
     throw updateError;
   }
   console.info('[ai-profile] Edit finish UPDATE ai_enriched_profile succeeded.');
-  return true;
+  return 'refreshed';
 }
 
 module.exports = {

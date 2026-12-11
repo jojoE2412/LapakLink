@@ -71,6 +71,14 @@ function registerCallbackHandler(bot, supabase, userSessions) {
         userSessions[chatId] = {
           ...session,
           ...business,
+          edit_original_profile_text: {
+            business_name: business.business_name,
+            business_type: business.business_type,
+            description: business.description,
+            address: business.address,
+            operating_hours: business.operating_hours,
+            price_range: business.price_range,
+          },
           mode: 'edit',
           step: 'SELECT_FIELD',
           telegram_user_id: query.from.id,
@@ -202,9 +210,10 @@ function registerCallbackHandler(bot, supabase, userSessions) {
           supabase,
           chatId,
           query.from.id,
-          session.business_id
+          session.business_id,
+          session.edit_original_profile_text
         );
-        console.info(`[ai-profile] Telegram edit_finish enrichment ${refreshed ? 'saved to Supabase' : 'not saved (fallback/no changed fields or missing column)'}.`);
+        console.info(`[ai-profile] Telegram edit_finish enrichment status=${refreshed}.`);
       } catch (error) {
         console.error(`[ai-profile] Gagal memperbarui hasil AI setelah edit profil: ${safeDiagnosticReason(error)}`);
       }

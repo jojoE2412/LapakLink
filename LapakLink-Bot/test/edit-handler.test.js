@@ -11,6 +11,10 @@ test('selecting an owned profile stores its database id in the edit session', as
     slug: 'warung',
     business_name: 'Warung',
     business_type: 'product',
+    description: 'Kopi dan roti',
+    address: 'Jl. Merdeka',
+    operating_hours: 'Setiap hari 08.00-17.00',
+    price_range: 'Rp 10.000',
     theme: 'minimal-modern',
   };
   const queryBuilder = {
@@ -48,8 +52,16 @@ test('selecting an owned profile stores its database id in the edit session', as
 
   assert.equal(sessions[chatId].business_id, business.id);
   assert.equal(sessions[chatId].business_name, business.business_name);
+  assert.deepEqual(sessions[chatId].edit_original_profile_text, {
+    business_name: 'Warung',
+    business_type: 'product',
+    description: 'Kopi dan roti',
+    address: 'Jl. Merdeka',
+    operating_hours: 'Setiap hari 08.00-17.00',
+    price_range: 'Rp 10.000',
+  });
   assert.deepEqual(calls, [
-    ['select', 'id, slug, business_name, business_type, theme'],
+    ['select', 'id, slug, business_name, business_type, description, address, operating_hours, price_range, theme'],
     ['eq', 'id', 'profile-1'],
     ['eq', 'telegram_user_id', userId],
   ]);

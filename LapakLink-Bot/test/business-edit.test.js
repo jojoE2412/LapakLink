@@ -76,8 +76,10 @@ test('lists businesses filtered to the requesting Telegram user', async () => {
 test('updates a supported profile field only when both profile and owner match', async () => {
   const calls = [];
   let updatePayload;
+  let action = 'select';
   const query = {
     update(payload) {
+      action = 'update';
       updatePayload = payload;
       return this;
     },
@@ -89,7 +91,9 @@ test('updates a supported profile field only when both profile and owner match',
       calls.push(['select', columns]);
       return this;
     },
-    maybeSingle: async () => ({ data: { id: 'profile-1' }, error: null }),
+    maybeSingle: async () => action === 'select'
+      ? { data: { business_name: 'Nama lama' }, error: null }
+      : { data: { id: 'profile-1' }, error: null },
   };
   const supabase = { from: () => query };
 
@@ -107,6 +111,9 @@ test('updates a supported profile field only when both profile and owner match',
     ai_enriched_profile: null,
   });
   assert.deepEqual(calls, [
+    ['select', 'business_name'],
+    ['eq', 'id', 'profile-1'],
+    ['eq', 'telegram_user_id', 12345],
     ['eq', 'id', 'profile-1'],
     ['eq', 'telegram_user_id', 12345],
     ['select', 'id'],
@@ -140,7 +147,7 @@ test('removes replaced photo files after the new gallery is saved', async () => 
     );
 
     assert.equal(updated, true);
-    assert.deepEqual(updates, [{ photo_urls: [retainedPhoto, newPhoto], ai_enriched_profile: null }]);
+    assert.deepEqual(updates, [{ photo_urls: [retainedPhoto, newPhoto] }]);
     assert.deepEqual(removed, [['photos/old.jpg']]);
   } finally {
     if (savedSupabaseUrl === undefined) delete process.env.SUPABASE_URL;
@@ -166,7 +173,7 @@ test('removes the old Storage video after deleting the video from the profile', 
     const updated = await updateOwnedBusiness(supabase, 12345, 'profile-1', 'video_url', null);
 
     assert.equal(updated, true);
-    assert.deepEqual(updates, [{ video_url: null, ai_enriched_profile: null }]);
+    assert.deepEqual(updates, [{ video_url: null }]);
     assert.deepEqual(removed, [['videos/old.mp4']]);
   } finally {
     if (savedSupabaseUrl === undefined) delete process.env.SUPABASE_URL;
@@ -206,9 +213,11 @@ test('keeps the profile update successful and logs a warning if old-file cleanup
 test('retries profile update without AI JSON when the optional database column is missing', async () => {
   const updates = [];
   let callCount = 0;
+  let action = 'select';
   const supabase = {
     from: () => ({
       update(payload) {
+        action = 'update';
         updates.push(payload);
         return this;
       },
@@ -219,6 +228,7 @@ test('retries profile update without AI JSON when the optional database column i
         return this;
       },
       maybeSingle: async () => {
+        if (action === 'select') return { data: { description: 'Deskripsi lama' }, error: null };
         callCount += 1;
         return callCount === 1
           ? { data: null, error: { code: 'PGRST204', message: "Could not find 'ai_enriched_profile'" } }
@@ -234,6 +244,40 @@ test('retries profile update without AI JSON when the optional database column i
     { description: 'Deskripsi baru', ai_enriched_profile: null },
     { description: 'Deskripsi baru' },
   ]);
+});
+
+test('does not invalidate enrichment when a text field is submitted unchanged', async () => {
+  const updates = [];
+  let action = 'select';
+  const supabase = {
+    from: () => ({
+      select() {
+        return this;
+      },
+      update(payload) {
+        action = 'update';
+        updates.push(payload);
+        return this;
+      },
+      eq() {
+        return this;
+      },
+      maybeSingle: async () => action === 'select'
+        ? { data: { description: 'Deskripsi yang sama' }, error: null }
+        : { data: { id: 'profile-1' }, error: null },
+    }),
+  };
+
+  const updated = await updateOwnedBusiness(
+    supabase,
+    12345,
+    'profile-1',
+    'description',
+    '  Deskripsi   yang sama  ',
+  );
+
+  assert.equal(updated, true);
+  assert.deepEqual(updates, [{ description: '  Deskripsi   yang sama  ' }]);
 });
 
 test('rejects attempts to update fields outside the profile edit menu', async () => {
